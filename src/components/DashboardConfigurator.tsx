@@ -105,8 +105,9 @@ export default function DashboardConfigurator({
       {/* Options area */}
       <div className="shrink-0 overflow-hidden md:min-h-0 md:flex-1 md:overflow-y-auto">
 
-        {/* ── Mobile: horizontal scroll row, 3 cards visible, scroll for more ── */}
-        <ul className="flex gap-2 overflow-x-auto pb-1 md:hidden">
+        {/* ── Mobile: horizontal scroll row with fade-right scroll indicator ── */}
+        <div className="relative md:hidden">
+        <ul className="flex gap-2 overflow-x-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {mergedOptions.map((opt) => {
             const selected = opt.id === selectedOption;
             return (
@@ -148,6 +149,8 @@ export default function DashboardConfigurator({
             );
           })}
         </ul>
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-10 bg-gradient-to-l from-background to-transparent" />
+        </div>
 
         {/* ── Desktop: 3-col thumbnail grid ─────────────────────────── */}
         <ul className="hidden grid-cols-3 gap-2 pt-1 md:grid">

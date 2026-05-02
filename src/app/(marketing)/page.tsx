@@ -31,13 +31,13 @@ export default function HomePage() {
             Upload a photo, pick a material, share the visual — in under 30 seconds.
           </p>
           <div className="mt-10 flex flex-col items-stretch justify-center gap-3 sm:flex-row">
-            <a
-              href="#demo"
+            <Link
+              href="/try"
               className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-7 py-3.5 text-base font-semibold text-brand-foreground transition hover:opacity-90"
             >
-              See it live
+              Try it free
               <ArrowRight className="size-5" aria-hidden />
-            </a>
+            </Link>
             <Link
               href="/contact"
               className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-border bg-card px-7 py-3.5 text-base font-semibold transition hover:bg-muted"
@@ -49,15 +49,17 @@ export default function HomePage() {
       </section>
 
       {/* ── PROOF STRIP ───────────────────────────────────────────────────── */}
-      <div className="border-y border-border bg-muted/30 px-6 py-5">
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-8 gap-y-3 text-sm text-muted-foreground">
-          <span className="font-medium text-foreground">Works for:</span>
-          {["Roofing", "Driveways", "Front Doors", "Garage Doors", "Windows"].map((t) => (
-            <span key={t} className="flex items-center gap-1.5">
-              <span className="size-1.5 rounded-full bg-brand" />
-              {t}
-            </span>
-          ))}
+      <div className="border-y border-border bg-muted/30 py-5">
+        <div className="mx-auto max-w-4xl px-6 sm:px-8">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
+            <span className="font-medium text-foreground">Works for:</span>
+            {["Roofing", "Driveways", "Front Doors", "Garage Doors", "Windows"].map((t) => (
+              <span key={t} className="flex items-center gap-1.5">
+                <span className="size-1.5 rounded-full bg-brand" />
+                {t}
+              </span>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -171,10 +173,10 @@ export default function HomePage() {
           <p className="mt-3 text-center text-xs text-muted-foreground">
             Demo uses pre-generated images.{" "}
             <Link
-              href="/dashboard"
+              href="/try"
               className="font-medium text-foreground underline-offset-4 hover:underline"
             >
-              Use your own photo →
+              Try it free with your own photo →
             </Link>
           </p>
         </div>
@@ -318,18 +320,18 @@ export default function HomePage() {
           </p>
           <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row">
             <Link
-              href="/contact"
+              href="/try"
               className="inline-flex cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-8 py-4 text-base font-semibold text-brand-foreground transition hover:opacity-90 sm:text-lg"
             >
-              Get started
+              Try it free
               <ArrowRight className="size-5" aria-hidden />
             </Link>
-            <a
-              href="#demo"
+            <Link
+              href="/contact"
               className="inline-flex cursor-pointer items-center justify-center rounded-xl border border-background/25 px-8 py-4 text-base font-semibold text-background transition hover:bg-background/10 sm:text-lg"
             >
-              See the demo
-            </a>
+              Get set up
+            </Link>
           </div>
         </div>
       </section>

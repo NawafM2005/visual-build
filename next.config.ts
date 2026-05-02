@@ -1,10 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Allow the LAN IP your phone uses to hit the dev server. Next.js 16 blocks
-  // cross-origin /_next/* requests by default, which prevents JS hydration on
-  // mobile devices accessing localhost over the network. Add more entries if
-  // your machine's LAN IP changes.
+  // Tell Vercel's serverless bundler to include the reference images folder,
+  // since it's read at runtime via process.cwd() and won't be auto-traced.
+  outputFileTracingIncludes: {
+    "/api/reference/[category]/[option]": ["./reference-images/**/*"],
+    "/api/generate": ["./reference-images/**/*"],
+    "/api/try": ["./reference-images/**/*"],
+  },
+
+  // LAN origin for mobile testing in dev — harmless in production.
   allowedDevOrigins: ["10.0.0.73"],
 };
 
