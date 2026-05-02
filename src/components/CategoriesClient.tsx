@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useCallback, useRef, useState } from "react";
 import { ChevronDown, Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -236,14 +237,8 @@ export default function CategoriesClient({
                           key={opt.id}
                           className="flex items-center gap-3 rounded-xl border border-border bg-background p-2"
                         >
-                          <div className="size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={`/api/reference/${cat.id}/${opt.id}`}
-                              alt={opt.label}
-                              className="size-full object-cover"
-                              loading="lazy"
-                            />
+                          <div className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
+                            <Image src={`/api/reference/${cat.id}/${opt.id}`} alt={opt.label} fill unoptimized className="object-cover" />
                           </div>
                           <span className={cn("min-w-0 flex-1 truncate text-sm font-medium", !optVisible && "text-muted-foreground line-through")}>
                             {opt.label}
@@ -270,15 +265,9 @@ export default function CategoriesClient({
                             key={opt.id}
                             className="flex items-center gap-3 rounded-xl border border-brand/20 bg-brand/5 p-2"
                           >
-                            <div className="size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
+                            <div className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
                               {opt.referenceImageUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={opt.referenceImageUrl}
-                                  alt={opt.label}
-                                  className="size-full object-cover"
-                                  loading="lazy"
-                                />
+                                <Image src={opt.referenceImageUrl} alt={opt.label} fill unoptimized className="object-cover" />
                               ) : (
                                 <div className="size-full bg-muted" />
                               )}
@@ -476,12 +465,13 @@ function CustomOptionModal({ mode, categoryId, option, onSave, onClose }: ModalP
               )}
             >
               {imagePreviewUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
+                <Image
                   src={imagePreviewUrl}
                   alt="Preview"
-                  className="size-full object-cover rounded-xl"
-                  style={{ maxHeight: 160 }}
+                  width={480}
+                  height={160}
+                  unoptimized
+                  className="w-full rounded-xl object-cover"
                 />
               ) : (
                 <span className="flex flex-col items-center gap-1 p-4 text-sm text-muted-foreground">

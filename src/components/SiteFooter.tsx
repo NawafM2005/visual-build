@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { CONTACT } from "@/lib/contact";
 
@@ -6,13 +7,7 @@ export default function SiteFooter() {
     <footer className="border-t border-border bg-card">
       <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
         <div className="lg:col-span-2">
-          <img
-            src="/logo.png"
-            alt="VisualBuild"
-            width={192}
-            height={192}
-            className="h-20 w-auto sm:h-24"
-          />
+          <Image src="/logo.png" alt="VisualBuild" width={358} height={279} className="h-20 w-auto sm:h-24" />
           <p className="mt-4 max-w-sm text-sm text-muted-foreground">
             AI home transformation for contractors. Show customers their dream
             home in 30 seconds.

@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, useRef } from "react";
 import Link from "next/link";
 import { ArrowRight, Loader2, Sparkles, X } from "lucide-react";
@@ -156,8 +157,7 @@ export default function TryClient({ initialCount, sampleImages }: Props) {
                       )}
                       style={{ width: 72, height: 52 }}
                     >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={url} alt="" className="size-full object-cover" />
+                      <Image src={url} alt="" fill className="object-cover" />
                     </button>
                   );
                 })}
@@ -312,11 +312,10 @@ export default function TryClient({ initialCount, sampleImages }: Props) {
           <button
             type="button"
             onClick={() => setOverlay(null)}
-            className="min-h-0 w-full flex-1 cursor-zoom-out p-4"
+            className="relative min-h-0 w-full flex-1 cursor-zoom-out p-4"
             aria-label="Close fullscreen"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={overlay.url} alt={overlay.label} className="h-full w-full object-contain" />
+            <Image src={overlay.url} alt={overlay.label} fill unoptimized className="object-contain" />
           </button>
         </div>
       )}

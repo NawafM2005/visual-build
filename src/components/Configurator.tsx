@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { Check } from "lucide-react";
 import { CATEGORIES, type CategoryId } from "@/lib/categories";
 import { cn } from "@/lib/utils";
@@ -66,11 +67,13 @@ export default function Configurator({
                     )}
                     aria-pressed={selected}
                   >
-                    <img
+                    <Image
                       src={`/api/reference/${selectedCategory}/${opt.id}`}
-                      alt=""
+                      alt={opt.label}
+                      width={320}
+                      height={320}
+                      unoptimized
                       className="aspect-square w-full object-cover"
-                      loading="lazy"
                     />
                     {selected && (
                       <div className="absolute right-1 top-1 flex size-4 items-center justify-center rounded-full bg-brand">
@@ -101,11 +104,13 @@ export default function Configurator({
                     )}
                     aria-pressed={selected}
                   >
-                    <img
+                    <Image
                       src={`/api/reference/${selectedCategory}/${opt.id}`}
-                      alt=""
+                      alt={opt.label}
+                      width={96}
+                      height={96}
+                      unoptimized
                       className="size-24 shrink-0 rounded-lg object-cover"
-                      loading="lazy"
                     />
                     <span className="flex-1 text-base font-medium leading-tight">
                       {opt.label}

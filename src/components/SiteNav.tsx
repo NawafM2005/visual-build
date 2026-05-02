@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
@@ -23,13 +24,7 @@ export default function SiteNav() {
           onClick={() => setOpen(false)}
           aria-label="VisualBuild — home"
         >
-          <img
-            src="/logo.png"
-            alt="VisualBuild"
-            width={96}
-            height={96}
-            className="h-15 w-auto sm:h-16"
-          />
+          <Image src="/logo.png" alt="VisualBuild" width={358} height={279} className="h-15 w-auto sm:h-16" />
         </Link>
 
         <div className="hidden items-center gap-7 md:flex">

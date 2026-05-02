@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { LayoutDashboard, BarChart2, Layers, LogOut } from "lucide-react";
@@ -35,7 +36,7 @@ export default function AppNav({ businessName, userEmail }: Props) {
         <div className="flex h-12 items-center gap-4 px-6">
           {/* Brand + business name */}
           <div className="flex items-center gap-2.5 min-w-0">
-            <img src="/logo.png" alt="VisualBuild" className="h-10 w-auto shrink-0" />
+            <Image src="/logo.png" alt="VisualBuild" width={358} height={279} className="h-10 w-auto shrink-0" />
             <span className="text-sm font-semibold truncate">{businessName}</span>
           </div>
 
@@ -80,7 +81,7 @@ export default function AppNav({ businessName, userEmail }: Props) {
       {/* ── Mobile header ───────────────────────────────────────── */}
       <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between border-b border-border bg-background/95 px-4 backdrop-blur md:hidden">
         <div className="flex items-center gap-2">
-          <img src="/logo.png" alt="VisualBuild" className="h-8 w-auto shrink-0" />
+          <Image src="/logo.png" alt="VisualBuild" width={358} height={279} className="h-8 w-auto shrink-0" />
           <span className="text-sm font-semibold">{businessName}</span>
         </div>
         <button

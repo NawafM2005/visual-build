@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, ImageUp, Link2, Sparkles, X, ZoomIn } from "lucide-react";
@@ -122,10 +123,11 @@ export default function HomePage() {
                 className="group block w-full"
                 aria-label="Enlarge before image"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <Image
                   src="/demo/original.jpg"
                   alt="Before"
+                  width={1200}
+                  height={900}
                   className="aspect-[4/3] w-full object-cover transition group-hover:opacity-90 sm:aspect-video"
                 />
               </button>
@@ -141,10 +143,11 @@ export default function HomePage() {
                 className="group block w-full"
                 aria-label="Enlarge after image"
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
+                <Image
                   src={demoUrl ?? "/demo/original.jpg"}
                   alt="After"
+                  width={1200}
+                  height={900}
                   className="aspect-[4/3] w-full object-cover transition group-hover:opacity-90 sm:aspect-video"
                 />
               </button>
@@ -353,11 +356,10 @@ export default function HomePage() {
           <button
             type="button"
             onClick={() => setOverlay(null)}
-            className="min-h-0 w-full flex-1 cursor-zoom-out p-4"
+            className="relative min-h-0 w-full flex-1 cursor-zoom-out p-4"
             aria-label="Close fullscreen"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={overlay.url} alt={overlay.label} className="h-full w-full object-contain" />
+            <Image src={overlay.url} alt={overlay.label} fill className="object-contain" />
           </button>
         </div>
       )}

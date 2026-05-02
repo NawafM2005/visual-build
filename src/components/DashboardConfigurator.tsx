@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { Check } from "lucide-react";
 import { CATEGORIES, type CategoryId } from "@/lib/categories";
 import { cn } from "@/lib/utils";
@@ -123,13 +124,7 @@ export default function DashboardConfigurator({
                   )}
                 >
                   <div className="relative aspect-square w-full overflow-hidden bg-muted">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={opt.imageUrl}
-                      alt={opt.label}
-                      className="size-full object-cover"
-                      loading="lazy"
-                    />
+                    <Image src={opt.imageUrl} alt={opt.label} fill unoptimized className="object-cover" />
                     {selected && (
                       <span className="absolute right-1 top-1 inline-flex size-4 items-center justify-center rounded-full bg-brand text-brand-foreground shadow">
                         <Check className="size-2.5" aria-hidden />
@@ -169,13 +164,7 @@ export default function DashboardConfigurator({
                   aria-pressed={selected}
                 >
                   <div className="relative aspect-square w-full overflow-hidden bg-muted">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={opt.imageUrl}
-                      alt=""
-                      className="size-full object-cover"
-                      loading="lazy"
-                    />
+                    <Image src={opt.imageUrl} alt={opt.label} fill unoptimized className="object-cover" />
                     {selected && (
                       <span className="absolute right-1.5 top-1.5 inline-flex size-5 items-center justify-center rounded-full bg-brand text-brand-foreground shadow">
                         <Check className="size-3" aria-hidden />

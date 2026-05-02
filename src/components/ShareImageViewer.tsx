@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { X } from "lucide-react";
 
@@ -21,8 +22,7 @@ export default function ShareImageViewer({ originalUrl, outputUrl }: Props) {
             className="block w-full cursor-zoom-in"
             aria-label="Enlarge before photo"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={originalUrl} alt="Before" className="w-full object-cover" />
+            <Image src={originalUrl} alt="Before" width={1200} height={800} unoptimized className="w-full object-cover" />
           </button>
           <figcaption className="border-t border-border px-4 py-2 text-xs font-medium text-muted-foreground">
             Before
@@ -35,8 +35,7 @@ export default function ShareImageViewer({ originalUrl, outputUrl }: Props) {
             className="block w-full cursor-zoom-in"
             aria-label="Enlarge after photo"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={outputUrl} alt="After" className="w-full object-cover" />
+            <Image src={outputUrl} alt="After" width={1200} height={800} unoptimized className="w-full object-cover" />
           </button>
           <figcaption className="border-t border-border px-4 py-2 text-xs font-medium text-muted-foreground">
             After
@@ -60,15 +59,10 @@ export default function ShareImageViewer({ originalUrl, outputUrl }: Props) {
           <button
             type="button"
             onClick={() => setOverlay(null)}
-            className="min-h-0 w-full flex-1 cursor-zoom-out p-4"
+            className="relative min-h-0 w-full flex-1 cursor-zoom-out p-4"
             aria-label="Close fullscreen"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={overlay.url}
-              alt={overlay.label}
-              className="h-full w-full object-contain"
-            />
+            <Image src={overlay.url} alt={overlay.label} fill unoptimized className="object-contain" />
           </button>
         </div>
       )}

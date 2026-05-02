@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
   Check,
@@ -26,12 +27,13 @@ function FadingThumb({ src, alt, className }: { src: string; alt: string; classN
   return (
     <>
       {!loaded && <div className="absolute inset-0 animate-pulse bg-muted" />}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <Image
         src={src}
         alt={alt}
+        fill
+        unoptimized
         onLoad={() => setLoaded(true)}
-        className={cn("h-full w-full object-cover transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0", className)}
+        className={cn("object-cover transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0", className)}
       />
     </>
   );
@@ -747,11 +749,10 @@ export default function DashboardClient({
           <button
             type="button"
             onClick={() => setOverlayImage(null)}
-            className="min-h-0 flex-1 p-4 w-full cursor-zoom-out"
+            className="relative min-h-0 flex-1 p-4 w-full cursor-zoom-out"
             aria-label="Close fullscreen"
           >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={overlayImage.url} alt={overlayImage.label} className="h-full w-full object-contain" />
+            <Image src={overlayImage.url} alt={overlayImage.label} fill unoptimized className="object-contain" />
           </button>
         </div>
       )}
