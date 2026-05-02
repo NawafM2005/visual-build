@@ -1,11 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Phone } from "lucide-react";
 import { CONTACT } from "@/lib/contact";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Contact",
   description:
-    "Ready to start closing with visuals? Call us and we'll have your team set up the same day.",
+    "Ready to start closing with visuals? Call us and we'll have your whole team set up the same day.",
+  openGraph: {
+    title: "Contact VisualBuild — Get Your Team Set Up Today",
+    description:
+      "Call us and we'll have your team generating AI home previews the same day. No long setup, no contracts.",
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "VisualBuild before and after" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/og.jpg"] },
 };
 
 export default function ContactPage() {

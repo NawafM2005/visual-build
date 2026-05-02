@@ -1,11 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { PLAN, PRICING_FAQ } from "@/lib/pricing";
 
-export const metadata = {
+export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "One flat plan — your whole team, all categories, shareable visuals. VisualBuild is $149/month.",
+    "One flat monthly plan — your whole team, all 5 categories, unlimited shareable visuals. Get set up today.",
+  openGraph: {
+    title: "VisualBuild Pricing — Simple Flat-Rate for Contractors",
+    description:
+      "One flat monthly plan for your whole team. All categories, unlimited shareable before/after visuals.",
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "VisualBuild before and after" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/og.jpg"] },
 };
 
 export default function PricingPage() {

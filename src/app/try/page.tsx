@@ -7,7 +7,14 @@ import TryClient from "@/components/TryClient";
 export const metadata: Metadata = {
   title: "Try It Free",
   description:
-    "See your house transformed by AI — no account needed. 2 free generations, roof and driveway.",
+    "Upload a photo of any house and see it transformed in seconds. 2 free AI generations — no account needed.",
+  openGraph: {
+    title: "Try VisualBuild Free — See Your House Transformed by AI",
+    description:
+      "Upload any house photo, pick a roof or driveway material, and get a photorealistic AI preview in 30 seconds. No account needed.",
+    images: [{ url: "/og.jpg", width: 1200, height: 630, alt: "VisualBuild before and after home transformation" }],
+  },
+  twitter: { card: "summary_large_image", images: ["/og.jpg"] },
 };
 
 const IMAGE_EXTS = new Set([".jpg", ".jpeg", ".png", ".webp"]);

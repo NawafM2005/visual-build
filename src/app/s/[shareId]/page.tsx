@@ -30,21 +30,23 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     ? (CATEGORIES.find((c) => c.id === gen.category_id)?.label ?? gen.category_id)
     : "Home";
 
-  const title = `${catLabel} Renovation Preview — VisualBuild`;
-  const description = "AI-generated before & after home renovation visualization.";
+  const title = `${catLabel} Renovation Preview | VisualBuild`;
+  const description = `See what this home looks like with a new ${catLabel.toLowerCase()} — AI-generated before & after visualization by VisualBuild.`;
   const outputImgUrl = imgUrl(shareId, "output");
 
   return {
     title,
     description,
     openGraph: {
+      type: "website",
       title,
       description,
-      images: [{ url: outputImgUrl, width: 1200, alt: `After ${catLabel} renovation` }],
+      images: [{ url: outputImgUrl, width: 1200, height: 800, alt: `${catLabel} renovation — after` }],
     },
     twitter: {
       card: "summary_large_image",
       title,
+      description,
       images: [outputImgUrl],
     },
   };
