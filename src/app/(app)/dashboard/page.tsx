@@ -1,0 +1,41 @@
+import { requireUser } from "@/lib/auth";
+import {
+  getRecentProjects,
+  getProjectGenerations,
+  getHiddenCategories,
+  getHiddenOptions,
+  getCustomOptions,
+} from "@/lib/db/queries";
+import DashboardClient from "@/components/DashboardClient";
+
+export const metadata = { title: "Generate" };
+
+export default async function DashboardPage() {
+  const user = await requireUser();
+
+  const [projects, hiddenCatIds, hiddenOptPairs, customOpts] = await Promise.all([
+    getRecentProjects(user.businessId, 10),
+    getHiddenCategories(user.businessId),
+    getHiddenOptions(user.businessId),
+    getCustomOptions(user.businessId),
+  ]);
+
+  const latestProject = projects[0] ?? null;
+  const initialGenerations = latestProject
+    ? await getProjectGenerations(latestProject.id)
+    : [];
+
+  const hiddenOptionKeys = hiddenOptPairs.map((p) => `${p.categoryId}:${p.optionId}`);
+
+  return (
+    <DashboardClient
+      initialProjects={projects}
+      initialProjectId={latestProject?.id ?? null}
+      initialOriginalUrl={latestProject?.originalUrl ?? null}
+      initialGenerations={initialGenerations}
+      hiddenCategoryIds={hiddenCatIds}
+      hiddenOptionKeys={hiddenOptionKeys}
+      customOptions={customOpts}
+    />
+  );
+}

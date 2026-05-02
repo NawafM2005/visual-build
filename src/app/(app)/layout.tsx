@@ -1,0 +1,47 @@
+import { redirect } from "next/navigation";
+import AppNav from "@/components/AppNav";
+import { getCurrentUser } from "@/lib/auth";
+
+export default async function AppLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const user = await getCurrentUser();
+
+  if (!user) {
+    redirect("/login");
+  }
+
+  // Logged-in user exists in auth but has no business_users row (skip for admin)
+  const adminEmail = process.env.ADMIN_EMAIL;
+  if (!user.businessId && user.email !== adminEmail) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center px-4">
+        <div className="max-w-sm text-center">
+          <h1 className="text-xl font-semibold">Account not configured</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Your account hasn&apos;t been linked to a business yet. Please
+            contact support to get set up.
+          </p>
+          <a
+            href="/contact"
+            className="mt-6 inline-flex items-center justify-center rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-brand-foreground hover:opacity-90"
+          >
+            Contact support
+          </a>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-dvh flex-col">
+      <AppNav businessName={user.businessName} userEmail={user.email} />
+      {/* pb-14 on mobile reserves space for the fixed bottom tab bar */}
+      <div className="flex flex-1 flex-col min-h-0 pb-14 md:pb-0">
+        {children}
+      </div>
+    </div>
+  );
+}

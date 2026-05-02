@@ -1,0 +1,94 @@
+"use client";
+
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+
+type Props = {
+  originalUrl: string;
+  generatedUrl: string | null;
+  className?: string;
+  onClickBefore?: () => void;
+  onClickAfter?: () => void;
+};
+
+function FadingImage({
+  src,
+  alt,
+  className,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+}) {
+  const [loaded, setLoaded] = useState(false);
+
+  return (
+    <>
+      {/* Shimmer shown until the image loads */}
+      {!loaded && (
+        <div className="absolute inset-0 animate-pulse bg-muted" />
+      )}
+      <img
+        src={src}
+        alt={alt}
+        onLoad={() => setLoaded(true)}
+        className={cn(
+          "h-full w-full object-cover transition-opacity duration-300",
+          loaded ? "opacity-100" : "opacity-0",
+          className,
+        )}
+      />
+    </>
+  );
+}
+
+export default function HouseViewer({
+  originalUrl,
+  generatedUrl,
+  className,
+  onClickBefore,
+  onClickAfter,
+}: Props) {
+  if (generatedUrl) {
+    return (
+      <div className={cn("flex h-full w-full gap-2", className)}>
+        <button
+          type="button"
+          onClick={onClickBefore}
+          className="group relative flex-1 cursor-pointer overflow-hidden rounded-xl bg-muted"
+          aria-label="View original photo fullscreen"
+        >
+          <FadingImage src={originalUrl} alt="Before" />
+          <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium shadow">
+            Before
+          </span>
+        </button>
+        <button
+          type="button"
+          onClick={onClickAfter}
+          className="group relative flex-1 cursor-pointer overflow-hidden rounded-xl bg-muted"
+          aria-label="View generated photo fullscreen"
+        >
+          <FadingImage src={generatedUrl} alt="After" />
+          <span className="pointer-events-none absolute left-2 top-2 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium shadow">
+            After
+          </span>
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={onClickBefore}
+      className={cn(
+        "relative h-full w-full cursor-pointer overflow-hidden rounded-2xl bg-muted",
+        className,
+      )}
+      aria-label="View photo fullscreen"
+    >
+      <FadingImage src={originalUrl} alt="Uploaded house" className="object-contain" />
+    </button>
+  );
+}
