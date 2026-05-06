@@ -5,7 +5,6 @@ import { useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy,
-  Download,
   FolderOpen,
   Loader2,
   Plus,
@@ -15,12 +14,15 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import DashboardConfigurator from "@/components/DashboardConfigurator";
+import DashboardConfigurator, { CUSTOM_PROMPT_CATEGORY_ID } from "@/components/DashboardConfigurator";
+import CustomPromptPanel from "@/components/CustomPromptPanel";
+import DownloadMenu, { type DownloadMode } from "@/components/DownloadMenu";
 import GenerateButton from "@/components/GenerateButton";
 import HouseViewer from "@/components/HouseViewer";
 import ImageUploader from "@/components/ImageUploader";
-import { CATEGORIES, type CategoryId } from "@/lib/categories";
+import { CATEGORIES } from "@/lib/categories";
 import { cn } from "@/lib/utils";
+import { buildBeforeAfterPdf } from "@/lib/pdf/before-after";
 
 function FadingThumb({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const [loaded, setLoaded] = useState(false);
@@ -38,7 +40,12 @@ function FadingThumb({ src, alt, className }: { src: string; alt: string; classN
     </>
   );
 }
-import type { ProjectRecord, GenerationRecord, CustomOption } from "@/lib/db/queries";
+import type {
+  ProjectRecord,
+  GenerationRecord,
+  CustomOption,
+  CustomCategory,
+} from "@/lib/db/queries";
 
 const GENERATE_TIMEOUT_MS = 60_000;
 const EXPECTED_GENERATION_MS = 25_000;
@@ -62,6 +69,7 @@ type Props = {
   hiddenCategoryIds: string[];
   hiddenOptionKeys: string[];
   customOptions: CustomOption[];
+  customCategories: CustomCategory[];
 };
 
 function friendlyError(status: number, raw: string): string {
@@ -71,20 +79,31 @@ function friendlyError(status: number, raw: string): string {
   return raw || "Generation failed. Please try again.";
 }
 
-function categoryLabel(categoryId: string) {
+function categoryLabel(
+  categoryId: string | null,
+  customCategoryId: string | null,
+  customCategories: CustomCategory[],
+) {
+  if (customCategoryId) {
+    return customCategories.find((c) => c.id === customCategoryId)?.label ?? "Custom";
+  }
+  if (!categoryId) return "";
   return CATEGORIES.find((c) => c.id === categoryId)?.label ?? categoryId;
 }
 
 function optionLabel(
-  categoryId: string,
+  categoryId: string | null,
   optionId: string | null,
   customOptionId: string | null,
+  customPromptText: string | null,
   customOptions: CustomOption[],
 ) {
+  if (customPromptText) return "Custom prompt";
   if (customOptionId) {
     return customOptions.find((co) => co.id === customOptionId)?.label ?? customOptionId;
   }
   if (!optionId) return "";
+  if (!categoryId) return optionId;
   const cat = CATEGORIES.find((c) => c.id === categoryId);
   return cat?.options.find((o) => o.id === optionId)?.label ?? optionId;
 }
@@ -130,6 +149,7 @@ export default function DashboardClient({
   hiddenCategoryIds,
   hiddenOptionKeys,
   customOptions,
+  customCategories,
 }: Props) {
   // ── Project state ──────────────────────────────────────────────────────
   const [projects, setProjects] = useState<ProjectRecord[]>(initialProjects);
@@ -145,9 +165,17 @@ export default function DashboardClient({
 
   // ── Configurator ───────────────────────────────────────────────────────
   const visibleCategories = CATEGORIES.filter((c) => !hiddenCategoryIds.includes(c.id));
-  const defaultCategory: CategoryId = visibleCategories[0]?.id ?? "roof";
-  const [selectedCategory, setSelectedCategory] = useState<CategoryId>(defaultCategory);
+  const defaultCategory: string = visibleCategories[0]?.id ?? customCategories[0]?.id ?? "roof";
+  const [selectedCategory, setSelectedCategory] = useState<string>(defaultCategory);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
+  const isCustomPromptMode = selectedCategory === CUSTOM_PROMPT_CATEGORY_ID;
+  const selectedCustomCategory = isCustomPromptMode
+    ? null
+    : (customCategories.find((c) => c.id === selectedCategory) ?? null);
+
+  // ── Custom prompt mode ─────────────────────────────────────────────────
+  const [customPromptText, setCustomPromptText] = useState("");
+  const [customPromptImage, setCustomPromptImage] = useState<File | null>(null);
 
   // ── Generation ─────────────────────────────────────────────────────────
   const [isGenerating, setIsGenerating] = useState(false);
@@ -197,7 +225,13 @@ export default function DashboardClient({
   // ── Derived ────────────────────────────────────────────────────────────
   const viewingGeneration = generations.find((g) => g.id === viewingGenerationId) ?? null;
   const generatedUrl = viewingGeneration?.outputUrl ?? null;
-  const canGenerate = (!!currentOriginalFile || !!currentProjectId) && !!selectedOption && !isGenerating;
+  const customPromptReady = !isCustomPromptMode || customPromptText.trim().length >= 8;
+  const optionReady = isCustomPromptMode || !!selectedOption;
+  const canGenerate =
+    (!!currentOriginalFile || !!currentProjectId) &&
+    optionReady &&
+    customPromptReady &&
+    !isGenerating;
   const progressPct = Math.min(95, (elapsed * 1000 / EXPECTED_GENERATION_MS) * 100);
   const currentProject = projects.find((p) => p.id === currentProjectId) ?? null;
   const activeShare = viewingGenerationId ? shareMap.get(viewingGenerationId) : null;
@@ -211,6 +245,8 @@ export default function DashboardClient({
     setGenerations([]);
     setViewingGenerationId(null);
     setSelectedOption(null);
+    setCustomPromptText("");
+    setCustomPromptImage(null);
     setError(null);
   }
 
@@ -222,6 +258,8 @@ export default function DashboardClient({
     setGenerations([]);
     setViewingGenerationId(null);
     setSelectedOption(null);
+    setCustomPromptText("");
+    setCustomPromptImage(null);
     setError(null);
     setShowProjects(false);
     setShareMap(new Map());
@@ -263,10 +301,22 @@ export default function DashboardClient({
       const fd = new FormData();
       if (currentProjectId) fd.append("projectId", currentProjectId);
       else if (currentOriginalFile) fd.append("image", currentOriginalFile);
-      fd.append("categoryId", selectedCategory);
+
       const isCustomOpt = customOptions.some((co) => co.id === selectedOption);
-      if (isCustomOpt) fd.append("customOptionId", selectedOption!);
-      else fd.append("optionId", selectedOption!);
+
+      if (isCustomPromptMode) {
+        // Freeform mode: no category, just the user's text (+ optional ref image).
+        fd.append("customPromptText", customPromptText.trim());
+        if (customPromptImage) fd.append("customRefImage", customPromptImage);
+      } else if (selectedCustomCategory) {
+        fd.append("customCategoryId", selectedCustomCategory.id);
+        if (isCustomOpt) fd.append("customOptionId", selectedOption!);
+        else fd.append("optionId", selectedOption!);
+      } else {
+        fd.append("categoryId", selectedCategory);
+        if (isCustomOpt) fd.append("customOptionId", selectedOption!);
+        else fd.append("optionId", selectedOption!);
+      }
 
       const res = await fetch("/api/generate", { method: "POST", body: fd, signal: controller.signal });
 
@@ -295,9 +345,12 @@ export default function DashboardClient({
 
       const newGen: GenerationRecord = {
         id: data.generationId,
-        category_id: selectedCategory,
-        option_id: selectedOption,
-        custom_option_id: null,
+        category_id: isCustomPromptMode || selectedCustomCategory ? null : selectedCategory,
+        custom_category_id:
+          !isCustomPromptMode && selectedCustomCategory ? selectedCustomCategory.id : null,
+        option_id: isCustomPromptMode || isCustomOpt ? null : selectedOption,
+        custom_option_id: !isCustomPromptMode && isCustomOpt ? selectedOption : null,
+        custom_prompt_text: isCustomPromptMode ? customPromptText.trim() : null,
         outputUrl: data.outputUrl,
         created_at: new Date().toISOString(),
         shareId: null,
@@ -322,21 +375,70 @@ export default function DashboardClient({
     }
   }
 
-  async function handleDownload() {
+  function triggerBlobDownload(blob: Blob, filename: string) {
+    const objectUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = objectUrl;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(objectUrl);
+  }
+
+  function downloadFilename(ext: "jpg" | "pdf") {
+    const cat = isCustomPromptMode
+      ? "custom"
+      : selectedCustomCategory
+      ? selectedCustomCategory.label
+      : selectedCategory;
+    const opt = isCustomPromptMode ? "prompt" : selectedOption ?? "result";
+    return `house-${cat}-${opt}.${ext}`.replace(/\s+/g, "-").toLowerCase();
+  }
+
+  async function handleDownload(mode: DownloadMode) {
     if (!generatedUrl) return;
+    if (mode === "image") {
+      try {
+        const res = await fetch(generatedUrl);
+        const blob = await res.blob();
+        triggerBlobDownload(blob, downloadFilename("jpg"));
+      } catch {
+        window.open(generatedUrl, "_blank");
+      }
+      return;
+    }
+
+    // PDF mode — needs both images.
+    if (!currentOriginalUrl) {
+      toast.error("Original photo is unavailable. Try refreshing the page.");
+      return;
+    }
     try {
-      const res = await fetch(generatedUrl);
-      const blob = await res.blob();
-      const objectUrl = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = objectUrl;
-      a.download = `house-${selectedCategory}-${selectedOption ?? "result"}.jpg`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(objectUrl);
-    } catch {
-      window.open(generatedUrl, "_blank");
+      const viewing = generations.find((g) => g.id === viewingGenerationId) ?? null;
+      const optLbl = viewing
+        ? optionLabel(
+            viewing.category_id,
+            viewing.option_id,
+            viewing.custom_option_id,
+            viewing.custom_prompt_text,
+            customOptions,
+          )
+        : "Generated";
+      const catLbl = viewing
+        ? categoryLabel(viewing.category_id, viewing.custom_category_id, customCategories)
+        : (selectedCustomCategory?.label ?? selectedCategory);
+      const blob = await buildBeforeAfterPdf({
+        originalUrl: currentOriginalUrl,
+        generatedUrl,
+        categoryLabel: catLbl,
+        optionLabel: optLbl,
+        projectName: currentProject?.name ?? "Project",
+      });
+      triggerBlobDownload(blob, downloadFilename("pdf"));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to build PDF.";
+      toast.error(msg);
     }
   }
 
@@ -398,10 +500,7 @@ export default function DashboardClient({
 
     return (
       <>
-        <button type="button" onClick={handleDownload} className={btnCls}>
-          <Download className={iconCls} aria-hidden />
-          Download
-        </button>
+        <DownloadMenu size={size} onDownload={handleDownload} />
 
         {activeShare ? (
           <>
@@ -622,7 +721,7 @@ export default function DashboardClient({
                     key={gen.id}
                     type="button"
                     onClick={() => setViewingGenerationId(gen.id)}
-                    title={`${categoryLabel(gen.category_id)} · ${optionLabel(gen.category_id, gen.option_id, gen.custom_option_id, customOptions)}`}
+                    title={`${categoryLabel(gen.category_id, gen.custom_category_id, customCategories)} · ${optionLabel(gen.category_id, gen.option_id, gen.custom_option_id, gen.custom_prompt_text, customOptions)}`}
                     className={cn(
                       "group relative shrink-0 overflow-hidden rounded-lg border-2 transition",
                       isViewing ? "border-brand" : "border-transparent hover:border-border",
@@ -630,11 +729,11 @@ export default function DashboardClient({
                     style={{ width: 72, height: 54 }}
                   >
                     {gen.outputUrl && (
-                      <FadingThumb src={gen.outputUrl} alt={`${categoryLabel(gen.category_id)} variant`} />
+                      <FadingThumb src={gen.outputUrl} alt={`${categoryLabel(gen.category_id, gen.custom_category_id, customCategories)} variant`} />
                     )}
                     <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-1 pb-0.5">
                       <p className="truncate text-[9px] font-medium leading-tight text-white">
-                        {categoryLabel(gen.category_id)}
+                        {categoryLabel(gen.category_id, gen.custom_category_id, customCategories)}
                       </p>
                     </div>
                   </button>
@@ -673,7 +772,7 @@ export default function DashboardClient({
       </section>
 
       {/* ── Configurator panel ───────────────────────────────────────────── */}
-      <aside className="flex shrink-0 flex-col border-t border-border bg-card lg:min-h-0 lg:flex-1 lg:basis-[35%] lg:border-l lg:border-t-0">
+      <aside className="flex shrink-0 flex-col border-t border-border bg-card lg:min-h-0 lg:min-w-0 lg:flex-1 lg:basis-[35%] lg:border-l lg:border-t-0">
         <div className="hidden shrink-0 flex-col gap-1 border-b border-border lg:flex lg:px-6 lg:py-5">
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
             Customize
@@ -681,15 +780,32 @@ export default function DashboardClient({
           <h2 className="text-lg font-semibold tracking-tight">Pick a category, then a material</h2>
         </div>
 
-        <div className="flex shrink-0 flex-col px-4 pt-2 lg:min-h-0 lg:flex-1 lg:px-6 lg:pt-5">
+        <div className="flex shrink-0 flex-col px-4 pt-2 lg:min-h-0 lg:min-w-0 lg:flex-1 lg:px-6 lg:pt-5">
           <DashboardConfigurator
             selectedCategory={selectedCategory}
-            onCategoryChange={(id) => { setSelectedCategory(id); setSelectedOption(null); }}
+            onCategoryChange={(id) => {
+              setSelectedCategory(id);
+              setSelectedOption(null);
+              if (id !== CUSTOM_PROMPT_CATEGORY_ID) {
+                setCustomPromptText("");
+                setCustomPromptImage(null);
+              }
+            }}
             selectedOption={selectedOption}
             onOptionChange={setSelectedOption}
             hiddenCategoryIds={hiddenCategoryIds}
             hiddenOptionKeys={hiddenOptionKeys}
             customOptions={customOptions}
+            customCategories={customCategories}
+            freeformSlot={
+              <CustomPromptPanel
+                text={customPromptText}
+                onTextChange={setCustomPromptText}
+                image={customPromptImage}
+                onImageChange={setCustomPromptImage}
+                className="h-full"
+              />
+            }
           />
         </div>
 

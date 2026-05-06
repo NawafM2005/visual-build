@@ -87,9 +87,11 @@ export interface Database {
           project_id: string;
           business_id: string;
           created_by: string | null;
-          category_id: string;
+          category_id: string | null;
+          custom_category_id: string | null;
           option_id: string | null;
           custom_option_id: string | null;
+          custom_prompt_text: string | null;
           output_image_path: string;
           created_at: string;
         };
@@ -98,9 +100,11 @@ export interface Database {
           project_id: string;
           business_id: string;
           created_by?: string | null;
-          category_id: string;
+          category_id?: string | null;
+          custom_category_id?: string | null;
           option_id?: string | null;
           custom_option_id?: string | null;
+          custom_prompt_text?: string | null;
           output_image_path: string;
           created_at?: string;
         };
@@ -109,9 +113,11 @@ export interface Database {
           project_id?: string;
           business_id?: string;
           created_by?: string | null;
-          category_id?: string;
+          category_id?: string | null;
+          custom_category_id?: string | null;
           option_id?: string | null;
           custom_option_id?: string | null;
+          custom_prompt_text?: string | null;
           output_image_path?: string;
           created_at?: string;
         };
@@ -151,7 +157,8 @@ export interface Database {
         Row: {
           id: string;
           business_id: string;
-          category_id: string;
+          category_id: string | null;
+          custom_category_id: string | null;
           label: string;
           description: string | null;
           reference_image_path: string;
@@ -161,7 +168,8 @@ export interface Database {
         Insert: {
           id?: string;
           business_id: string;
-          category_id: string;
+          category_id?: string | null;
+          custom_category_id?: string | null;
           label: string;
           description?: string | null;
           reference_image_path: string;
@@ -171,10 +179,40 @@ export interface Database {
         Update: {
           id?: string;
           business_id?: string;
-          category_id?: string;
+          category_id?: string | null;
+          custom_category_id?: string | null;
           label?: string;
           description?: string | null;
           reference_image_path?: string;
+          is_active?: boolean;
+          created_at?: string;
+        };
+      };
+      custom_categories: {
+        Row: {
+          id: string;
+          business_id: string;
+          label: string;
+          target_description: string;
+          preserve_hints: string;
+          is_active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          business_id: string;
+          label: string;
+          target_description: string;
+          preserve_hints: string;
+          is_active?: boolean;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          business_id?: string;
+          label?: string;
+          target_description?: string;
+          preserve_hints?: string;
           is_active?: boolean;
           created_at?: string;
         };
@@ -223,4 +261,5 @@ export type Generation = Database["public"]["Tables"]["generations"]["Row"];
 export type HiddenCategory = Database["public"]["Tables"]["hidden_categories"]["Row"];
 export type HiddenOption = Database["public"]["Tables"]["hidden_options"]["Row"];
 export type CustomOption = Database["public"]["Tables"]["custom_options"]["Row"];
+export type CustomCategoryRow = Database["public"]["Tables"]["custom_categories"]["Row"];
 export type Share = Database["public"]["Tables"]["shares"]["Row"];

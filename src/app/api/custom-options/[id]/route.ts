@@ -92,7 +92,7 @@ export async function PATCH(
 
   const { data: updated } = await supabase
     .from("custom_options")
-    .select("id, category_id, label, description, reference_image_path, is_active, created_at")
+    .select("id, category_id, custom_category_id, label, description, reference_image_path, is_active, created_at")
     .eq("id", id)
     .single();
 
@@ -102,7 +102,8 @@ export async function PATCH(
 
   return NextResponse.json({
     id: updated?.id,
-    categoryId: updated?.category_id,
+    categoryId: updated?.category_id ?? null,
+    customCategoryId: updated?.custom_category_id ?? null,
     label: updated?.label,
     description: updated?.description ?? null,
     referenceImagePath: updated?.reference_image_path,

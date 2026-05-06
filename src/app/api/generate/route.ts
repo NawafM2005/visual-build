@@ -119,19 +119,133 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid form data" }, { status: 400 });
   }
 
-  const categoryId = form.get("categoryId");
+  const categoryIdRaw = form.get("categoryId");
+  const customCategoryIdRaw = form.get("customCategoryId");
   const optionId = form.get("optionId");
   const customOptionId = form.get("customOptionId");
+  const customPromptTextRaw = form.get("customPromptText");
+  const customRefImage = form.get("customRefImage");
 
-  if (typeof categoryId !== "string" || !isCategoryId(categoryId)) {
-    return NextResponse.json({ error: "Invalid categoryId" }, { status: 400 });
+  const isBuiltInCategory =
+    typeof categoryIdRaw === "string" && isCategoryId(categoryIdRaw);
+  const isCustomCategory =
+    typeof customCategoryIdRaw === "string" && customCategoryIdRaw.trim() !== "";
+  const hasFreeformText =
+    typeof customPromptTextRaw === "string" && customPromptTextRaw.trim() !== "";
+
+  // Three valid modes:
+  //   1) built-in categoryId
+  //   2) customCategoryId
+  //   3) freeform — no category at all, just customPromptText
+  // Exactly one of the category modes must be set, OR neither when freeform.
+  if (isBuiltInCategory && isCustomCategory) {
+    return NextResponse.json(
+      { error: "Provide either categoryId or customCategoryId, not both" },
+      { status: 400 },
+    );
+  }
+  if (!isBuiltInCategory && !isCustomCategory && !hasFreeformText) {
+    return NextResponse.json(
+      { error: "Provide a categoryId, customCategoryId, or customPromptText" },
+      { status: 400 },
+    );
+  }
+
+  // For built-in we keep using the typed CategoryId; for custom we still need
+  // a string fallback for any per-category code paths (Gemini uses it only as
+  // a label; the prompt builder picks based on customCategoryPrompt).
+  const categoryId = (isBuiltInCategory ? categoryIdRaw : "custom") as CategoryId;
+
+  // Look up the custom category row early so its scope hints are available
+  // for the Gemini call below.
+  let customCategoryPromptArgs:
+    | { targetDescription: string; preserveHints: string; categoryLabel: string }
+    | undefined;
+
+  if (isCustomCategory) {
+    const { data: cc } = await supabase
+      .from("custom_categories")
+      .select("id, label, target_description, preserve_hints, is_active")
+      .eq("id", customCategoryIdRaw)
+      .eq("business_id", businessId)
+      .eq("is_active", true)
+      .single();
+    if (!cc) {
+      return NextResponse.json({ error: "Custom category not found" }, { status: 404 });
+    }
+    customCategoryPromptArgs = {
+      targetDescription: cc.target_description as string,
+      preserveHints: cc.preserve_hints as string,
+      categoryLabel: cc.label as string,
+    };
   }
 
   const isCustom = typeof customOptionId === "string" && customOptionId.trim() !== "";
   const isBuiltIn = typeof optionId === "string" && optionId.trim() !== "";
+  const isFreeform = hasFreeformText;
 
-  if (!isCustom && (!isBuiltIn || !getOption(categoryId, optionId as string))) {
-    return NextResponse.json({ error: "Invalid optionId" }, { status: 400 });
+  // Exactly one option-mode must be selected.
+  const modeCount = [isCustom, isBuiltIn, isFreeform].filter(Boolean).length;
+  if (modeCount !== 1) {
+    return NextResponse.json(
+      { error: "Provide exactly one of optionId, customOptionId, or customPromptText" },
+      { status: 400 },
+    );
+  }
+
+  // Freeform requires no category fields.
+  if (isFreeform && (isBuiltInCategory || isCustomCategory)) {
+    return NextResponse.json(
+      { error: "customPromptText is its own mode — do not also send a category" },
+      { status: 400 },
+    );
+  }
+  // Option modes require a category.
+  if ((isBuiltIn || isCustom) && !isBuiltInCategory && !isCustomCategory) {
+    return NextResponse.json(
+      { error: "Selecting an option requires a category" },
+      { status: 400 },
+    );
+  }
+
+  // Built-in options are tied to built-in categories.
+  if (isBuiltIn) {
+    if (!isBuiltInCategory) {
+      return NextResponse.json(
+        { error: "optionId requires a built-in categoryId" },
+        { status: 400 },
+      );
+    }
+    if (!getOption(categoryId, optionId as string)) {
+      return NextResponse.json({ error: "Invalid optionId" }, { status: 400 });
+    }
+  }
+
+  // Validate freeform prompt text + optional reference image.
+  let freeformPromptHint: string | undefined;
+  let freeformRefBuffer: Buffer | undefined;
+  let freeformRefMime: string | undefined;
+
+  if (isFreeform) {
+    const text = (customPromptTextRaw as string).trim();
+    if (text.length < 8 || text.length > 600) {
+      return NextResponse.json(
+        { error: "Custom prompt must be 8–600 characters" },
+        { status: 400 },
+      );
+    }
+    freeformPromptHint = text;
+
+    if (customRefImage instanceof File && customRefImage.size > 0) {
+      if (!ALLOWED_MIMES.has(customRefImage.type)) {
+        return NextResponse.json({ error: "Reference image must be JPEG or PNG" }, { status: 400 });
+      }
+      if (customRefImage.size > 5 * 1024 * 1024) {
+        return NextResponse.json({ error: "Reference image must be under 5 MB" }, { status: 400 });
+      }
+      freeformRefBuffer = Buffer.from(await customRefImage.arrayBuffer());
+      freeformRefMime = customRefImage.type;
+    }
   }
 
   // For custom options: look up the DB row and download the reference image
@@ -142,7 +256,7 @@ export async function POST(req: Request) {
   if (isCustom) {
     const { data: customOpt } = await supabase
       .from("custom_options")
-      .select("id, business_id, category_id, description, reference_image_path, is_active")
+      .select("id, business_id, category_id, custom_category_id, description, reference_image_path, is_active")
       .eq("id", customOptionId)
       .eq("business_id", businessId)
       .eq("is_active", true)
@@ -150,6 +264,15 @@ export async function POST(req: Request) {
 
     if (!customOpt) {
       return NextResponse.json({ error: "Custom option not found" }, { status: 404 });
+    }
+
+    // Tenant safety: built-in custom options must match the requested built-in
+    // category; custom-category options must match the requested custom category.
+    if (isBuiltInCategory && customOpt.category_id !== categoryId) {
+      return NextResponse.json({ error: "Custom option does not belong to this category" }, { status: 400 });
+    }
+    if (isCustomCategory && customOpt.custom_category_id !== customCategoryIdRaw) {
+      return NextResponse.json({ error: "Custom option does not belong to this category" }, { status: 400 });
     }
 
     const { data: refFile, error: refErr } = await admin.storage
@@ -162,7 +285,7 @@ export async function POST(req: Request) {
 
     customRefBuffer = Buffer.from(await refFile.arrayBuffer());
     customRefMime = refFile.type || "image/jpeg";
-    customPromptHint = customOpt.description ?? categoryId;
+    customPromptHint = customOpt.description ?? (customCategoryPromptArgs?.categoryLabel ?? categoryId);
   }
 
   let userImageBuffer: Buffer;
@@ -263,9 +386,17 @@ export async function POST(req: Request) {
     result = await generateEdit({
       userImageBuffer,
       mimeType: userMimeType,
-      categoryId,
+      categoryId: isBuiltInCategory || isCustomCategory ? categoryId : null,
+      ...(customCategoryPromptArgs ? { customCategoryPrompt: customCategoryPromptArgs } : {}),
       ...(isCustom
         ? { customRefBuffer, customRefMime, customPromptHint }
+        : isFreeform
+        ? {
+            freeformPromptHint,
+            ...(freeformRefBuffer
+              ? { customRefBuffer: freeformRefBuffer, customRefMime: freeformRefMime }
+              : {}),
+          }
         : { optionId: optionId as string }),
     });
   } catch (err) {
@@ -287,13 +418,19 @@ export async function POST(req: Request) {
       project_id: projectId,
       business_id: businessId,
       created_by: user.id,
-      category_id: categoryId,
-      option_id: isCustom ? null : (optionId as string),
-      custom_option_id: isCustom ? customOptionId : null,
+      category_id: isBuiltInCategory ? categoryId : null,
+      custom_category_id: isCustomCategory ? (customCategoryIdRaw as string) : null,
+      option_id: isBuiltIn ? (optionId as string) : null,
+      custom_option_id: isCustom ? (customOptionId as string) : null,
+      custom_prompt_text: isFreeform ? freeformPromptHint! : null,
       output_image_path: "pending",
     })
     .select("id")
     .single();
+
+  if (genInsertErr) {
+    console.error("[/api/generate] generation insert error:", genInsertErr);
+  }
 
   if (genInsertErr || !newGen) {
     return NextResponse.json({ error: "Failed to save generation" }, { status: 500 });

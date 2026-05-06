@@ -10,13 +10,32 @@ function imgUrl(shareId: string, file: "original" | "output") {
   return `/s/${shareId}/img/${file}`;
 }
 
+async function resolveCategoryLabel(
+  admin: ReturnType<typeof createAdminClient>,
+  categoryId: string | null,
+  customCategoryId: string | null,
+): Promise<string> {
+  if (customCategoryId) {
+    const { data } = await admin
+      .from("custom_categories")
+      .select("label")
+      .eq("id", customCategoryId)
+      .single();
+    return (data?.label as string) ?? "Home";
+  }
+  if (categoryId) {
+    return CATEGORIES.find((c) => c.id === categoryId)?.label ?? categoryId;
+  }
+  return "Home";
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { shareId } = await params;
   const admin = createAdminClient();
 
   const { data: share } = await admin
     .from("shares")
-    .select("id, is_public, generations(category_id)")
+    .select("id, is_public, generations(category_id, custom_category_id)")
     .eq("id", shareId)
     .eq("is_public", true)
     .single();
@@ -26,9 +45,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const gen = Array.isArray(share.generations)
     ? share.generations[0]
     : share.generations;
-  const catLabel = gen?.category_id
-    ? (CATEGORIES.find((c) => c.id === gen.category_id)?.label ?? gen.category_id)
-    : "Home";
+  const catLabel = await resolveCategoryLabel(admin, gen?.category_id ?? null, gen?.custom_category_id ?? null);
 
   const title = `${catLabel} Renovation Preview | VisualBuild`;
   const description = `See what this home looks like with a new ${catLabel.toLowerCase()} — AI-generated before & after visualization by VisualBuild.`;
@@ -58,7 +75,7 @@ export default async function SharePage({ params }: Props) {
 
   const { data: share } = await admin
     .from("shares")
-    .select("id, is_public, view_count, generations(category_id)")
+    .select("id, is_public, view_count, generations(category_id, custom_category_id)")
     .eq("id", shareId)
     .eq("is_public", true)
     .single();
@@ -74,9 +91,7 @@ export default async function SharePage({ params }: Props) {
   const gen = Array.isArray(share.generations)
     ? share.generations[0]
     : share.generations;
-  const categoryLabel = gen?.category_id
-    ? (CATEGORIES.find((c) => c.id === gen.category_id)?.label ?? gen.category_id)
-    : "Home";
+  const categoryLabel = await resolveCategoryLabel(admin, gen?.category_id ?? null, gen?.custom_category_id ?? null);
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">

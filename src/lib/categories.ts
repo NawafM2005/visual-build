@@ -1,6 +1,6 @@
 // Bump on any prompt-library content change (per-option hints OR the
 // gemini.ts wrapper); pairs with git history for rollback.
-export const PROMPT_LIBRARY_VERSION = "v4";
+export const PROMPT_LIBRARY_VERSION = "v5";
 
 export type CategoryId =
   | "roof"

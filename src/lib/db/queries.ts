@@ -3,11 +3,21 @@ import { createAdminClient } from "@/lib/supabase/admin";
 
 export type CustomOption = {
   id: string;
-  categoryId: string;
+  categoryId: string | null;        // built-in id when nonnull
+  customCategoryId: string | null;  // custom category UUID when nonnull
   label: string;
   description: string | null;
   referenceImagePath: string;
   referenceImageUrl: string; // 1-hour signed URL
+  isActive: boolean;
+  created_at: string;
+};
+
+export type CustomCategory = {
+  id: string;
+  label: string;
+  targetDescription: string;
+  preserveHints: string;
   isActive: boolean;
   created_at: string;
 };
@@ -22,9 +32,11 @@ export type ProjectRecord = {
 
 export type GenerationRecord = {
   id: string;
-  category_id: string;
+  category_id: string | null;
+  custom_category_id: string | null;
   option_id: string | null;
   custom_option_id: string | null;
+  custom_prompt_text: string | null;
   outputUrl: string;
   created_at: string;
   shareId: string | null;
@@ -81,7 +93,7 @@ export async function getProjectGenerations(
 
   const { data: generations } = await supabase
     .from("generations")
-    .select("id, category_id, option_id, custom_option_id, output_image_path, created_at")
+    .select("id, category_id, custom_category_id, option_id, custom_option_id, custom_prompt_text, output_image_path, created_at")
     .eq("project_id", projectId)
     .order("created_at", { ascending: false });
 
@@ -113,8 +125,10 @@ export async function getProjectGenerations(
       return {
         id: g.id,
         category_id: g.category_id,
+        custom_category_id: g.custom_category_id,
         option_id: g.option_id,
         custom_option_id: g.custom_option_id,
+        custom_prompt_text: g.custom_prompt_text,
         outputUrl: urlData?.signedUrl ?? "",
         created_at: g.created_at,
         shareId: shareByGenId.get(g.id)?.id ?? null,
@@ -248,7 +262,7 @@ export async function getCustomOptions(businessId: string): Promise<CustomOption
 
   const { data } = await supabase
     .from("custom_options")
-    .select("id, category_id, label, description, reference_image_path, is_active, created_at")
+    .select("id, category_id, custom_category_id, label, description, reference_image_path, is_active, created_at")
     .eq("business_id", businessId)
     .eq("is_active", true)
     .order("created_at", { ascending: true });
@@ -263,7 +277,8 @@ export async function getCustomOptions(businessId: string): Promise<CustomOption
 
       return {
         id: row.id as string,
-        categoryId: row.category_id as string,
+        categoryId: (row.category_id ?? null) as string | null,
+        customCategoryId: (row.custom_category_id ?? null) as string | null,
         label: row.label as string,
         description: (row.description ?? null) as string | null,
         referenceImagePath: row.reference_image_path as string,
@@ -273,4 +288,25 @@ export async function getCustomOptions(businessId: string): Promise<CustomOption
       };
     }),
   );
+}
+
+// Returns active custom categories for this business
+export async function getCustomCategories(businessId: string): Promise<CustomCategory[]> {
+  const supabase = await createClient();
+
+  const { data } = await supabase
+    .from("custom_categories")
+    .select("id, label, target_description, preserve_hints, is_active, created_at")
+    .eq("business_id", businessId)
+    .eq("is_active", true)
+    .order("created_at", { ascending: true });
+
+  return (data ?? []).map((row) => ({
+    id: row.id as string,
+    label: row.label as string,
+    targetDescription: row.target_description as string,
+    preserveHints: row.preserve_hints as string,
+    isActive: row.is_active as boolean,
+    created_at: row.created_at as string,
+  }));
 }

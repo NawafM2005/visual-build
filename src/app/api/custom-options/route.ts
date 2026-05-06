@@ -33,6 +33,7 @@ export async function POST(req: Request) {
 
   const image = form.get("image");
   const categoryId = form.get("categoryId");
+  const customCategoryId = form.get("customCategoryId");
   const label = form.get("label");
   const description = form.get("description");
 
@@ -45,9 +46,30 @@ export async function POST(req: Request) {
   if (image.size > MAX_BYTES) {
     return NextResponse.json({ error: "Image must be under 5 MB" }, { status: 400 });
   }
-  if (typeof categoryId !== "string" || !VALID_CATEGORY_IDS.has(categoryId)) {
-    return NextResponse.json({ error: "Invalid categoryId" }, { status: 400 });
+
+  const isBuiltInParent = typeof categoryId === "string" && VALID_CATEGORY_IDS.has(categoryId);
+  const isCustomParent = typeof customCategoryId === "string" && customCategoryId.trim() !== "";
+
+  if (isBuiltInParent === isCustomParent) {
+    return NextResponse.json(
+      { error: "Provide exactly one of categoryId or customCategoryId" },
+      { status: 400 },
+    );
   }
+
+  if (isCustomParent) {
+    const { data: parent } = await supabase
+      .from("custom_categories")
+      .select("id")
+      .eq("id", customCategoryId)
+      .eq("business_id", businessId)
+      .eq("is_active", true)
+      .single();
+    if (!parent) {
+      return NextResponse.json({ error: "Custom category not found" }, { status: 404 });
+    }
+  }
+
   if (typeof label !== "string" || !label.trim()) {
     return NextResponse.json({ error: "label is required" }, { status: 400 });
   }
@@ -59,7 +81,8 @@ export async function POST(req: Request) {
     .from("custom_options")
     .insert({
       business_id: businessId,
-      category_id: categoryId,
+      category_id: isBuiltInParent ? (categoryId as string) : null,
+      custom_category_id: isCustomParent ? (customCategoryId as string) : null,
       label: label.trim(),
       description: typeof description === "string" && description.trim() ? description.trim() : null,
       reference_image_path: "pending",
@@ -101,7 +124,8 @@ export async function POST(req: Request) {
   return NextResponse.json(
     {
       id: newId,
-      categoryId,
+      categoryId: isBuiltInParent ? (categoryId as string) : null,
+      customCategoryId: isCustomParent ? (customCategoryId as string) : null,
       label: label.trim(),
       description: typeof description === "string" && description.trim() ? description.trim() : null,
       referenceImagePath: storagePath,
