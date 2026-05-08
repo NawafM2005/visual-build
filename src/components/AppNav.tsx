@@ -16,9 +16,11 @@ const TABS = [
 type Props = {
   businessName: string;
   userEmail: string;
+  userName?: string | null;
 };
 
-export default function AppNav({ businessName, userEmail }: Props) {
+export default function AppNav({ businessName, userEmail, userName }: Props) {
+  const userLabel = userName?.trim() ? userName : userEmail;
   const pathname = usePathname();
   const router = useRouter();
 
@@ -63,8 +65,8 @@ export default function AppNav({ businessName, userEmail }: Props) {
 
           {/* User + sign-out */}
           <div className="flex items-center gap-3 min-w-0">
-            <span className="hidden truncate text-xs text-muted-foreground lg:block">
-              {userEmail}
+            <span className="hidden truncate text-xs text-muted-foreground lg:block" title={userEmail}>
+              {userLabel}
             </span>
             <button
               type="button"

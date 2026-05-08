@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 export type CurrentUser = {
   userId: string;
   email: string;
+  name: string | null;
   businessId: string;
   businessName: string;
   monthlyGenerationCap: number;
@@ -20,7 +21,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
 
   const { data } = await supabase
     .from("business_users")
-    .select("business_id, role, businesses(name, monthly_generation_cap)")
+    .select("business_id, role, name, businesses(name, monthly_generation_cap)")
     .eq("user_id", user.id)
     .single();
 
@@ -32,6 +33,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
       return {
         userId: user.id,
         email: user.email ?? "",
+        name: null,
         businessId: "",
         businessName: "Admin",
         monthlyGenerationCap: 0,
@@ -49,6 +51,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   return {
     userId: user.id,
     email: user.email ?? "",
+    name: (data as { name?: string | null }).name ?? null,
     businessId: data.business_id,
     businessName: biz?.name ?? "Your Business",
     monthlyGenerationCap: biz?.monthly_generation_cap ?? 100,

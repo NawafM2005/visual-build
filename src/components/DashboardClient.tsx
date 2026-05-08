@@ -6,7 +6,9 @@ import {
   Check,
   Copy,
   FolderOpen,
+  ImageIcon,
   Loader2,
+  Pencil,
   Plus,
   RefreshCcw,
   Share2,
@@ -14,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import ConfirmDialog from "@/components/ConfirmDialog";
 import DashboardConfigurator, { CUSTOM_PROMPT_CATEGORY_ID } from "@/components/DashboardConfigurator";
 import CustomPromptPanel from "@/components/CustomPromptPanel";
 import DownloadMenu, { type DownloadMode } from "@/components/DownloadMenu";
@@ -23,6 +26,9 @@ import ImageUploader from "@/components/ImageUploader";
 import { CATEGORIES } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 import { buildBeforeAfterPdf } from "@/lib/pdf/before-after";
+
+// Sentinel id used by the generation strip's "Original" pseudo-item.
+const ORIGINAL_VIEW_ID = "__original__";
 
 function FadingThumb({ src, alt, className }: { src: string; alt: string; className?: string }) {
   const [loaded, setLoaded] = useState(false);
@@ -187,6 +193,18 @@ export default function DashboardClient({
   const [showProjects, setShowProjects] = useState(false);
   const [loadingProjectId, setLoadingProjectId] = useState<string | null>(null);
 
+  // ── Rename state ───────────────────────────────────────────────────────
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const [renamingHeader, setRenamingHeader] = useState(false);
+  const [headerNameDraft, setHeaderNameDraft] = useState("");
+
+  // ── Delete state ───────────────────────────────────────────────────────
+  const [confirmDeleteProject, setConfirmDeleteProject] = useState<ProjectRecord | null>(null);
+  const [confirmDeleteGenId, setConfirmDeleteGenId] = useState<string | null>(null);
+  const [deletingProject, setDeletingProject] = useState(false);
+  const [deletingGen, setDeletingGen] = useState(false);
+
   // ── Image overlay ──────────────────────────────────────────────────────
   const [overlayImage, setOverlayImage] = useState<{ url: string; label: string } | null>(null);
 
@@ -275,6 +293,7 @@ export default function DashboardClient({
     setViewingGenerationId(null);
     setError(null);
     setShowProjects(false);
+    setRenamingHeader(false);
     try {
       const res = await fetch(`/api/projects/${project.id}/generations`);
       if (res.ok) {
@@ -334,7 +353,7 @@ export default function DashboardClient({
         setCurrentOriginalUrl(data.originalUrl);
         setCurrentOriginalFile(null);
         setProjects((prev) => [
-          { id: data.projectId, name: data.projectName, originalUrl: data.originalUrl, generationCount: 1, created_at: new Date().toISOString() },
+          { id: data.projectId, name: data.projectName, originalUrl: data.originalUrl, generationCount: 1, creatorLabel: null, created_at: new Date().toISOString() },
           ...prev.slice(0, 9),
         ]);
       } else {
@@ -488,6 +507,117 @@ export default function DashboardClient({
     copyToClipboard(getShareUrl(shareId), () => toast.success("Link copied to clipboard!"));
   }
 
+  // ── Rename ─────────────────────────────────────────────────────────────
+  function startRenameSidebar(project: ProjectRecord) {
+    setRenamingId(project.id);
+    setRenameDraft(project.name);
+  }
+
+  function cancelRenameSidebar() {
+    setRenamingId(null);
+    setRenameDraft("");
+  }
+
+  async function commitRename(projectId: string, draft: string, prevName: string) {
+    const next = draft.trim();
+    if (!next || next === prevName) return;
+    if (next.length > 80) {
+      toast.error("Name too long (max 80).");
+      return;
+    }
+    // Optimistic update
+    setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, name: next } : p)));
+    try {
+      const res = await fetch(`/api/projects/${projectId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: next }),
+      });
+      if (!res.ok) throw new Error();
+      toast.success("Renamed.");
+    } catch {
+      // Revert
+      setProjects((prev) => prev.map((p) => (p.id === projectId ? { ...p, name: prevName } : p)));
+      toast.error("Rename failed.");
+    }
+  }
+
+  async function handleSidebarRenameSubmit(project: ProjectRecord) {
+    await commitRename(project.id, renameDraft, project.name);
+    cancelRenameSidebar();
+  }
+
+  function startRenameHeader() {
+    if (!currentProject) return;
+    setRenamingHeader(true);
+    setHeaderNameDraft(currentProject.name);
+  }
+
+  async function commitRenameHeader() {
+    if (!currentProject) return setRenamingHeader(false);
+    await commitRename(currentProject.id, headerNameDraft, currentProject.name);
+    setRenamingHeader(false);
+  }
+
+  // ── Delete ─────────────────────────────────────────────────────────────
+  async function handleDeleteProject(project: ProjectRecord) {
+    setDeletingProject(true);
+    try {
+      const res = await fetch(`/api/projects/${project.id}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 204) throw new Error();
+      setProjects((prev) => prev.filter((p) => p.id !== project.id));
+      if (currentProjectId === project.id) {
+        if (currentOriginalUrl?.startsWith("blob:")) URL.revokeObjectURL(currentOriginalUrl);
+        setCurrentProjectId(null);
+        setCurrentOriginalUrl(null);
+        setCurrentOriginalFile(null);
+        setGenerations([]);
+        setViewingGenerationId(null);
+        setShareMap(new Map());
+      }
+      toast.success("Project deleted.");
+    } catch {
+      toast.error("Failed to delete project.");
+    } finally {
+      setDeletingProject(false);
+      setConfirmDeleteProject(null);
+    }
+  }
+
+  async function handleDeleteGeneration(generationId: string) {
+    setDeletingGen(true);
+    try {
+      const res = await fetch(`/api/generations/${generationId}`, { method: "DELETE" });
+      if (!res.ok && res.status !== 204) throw new Error();
+      setGenerations((prev) => prev.filter((g) => g.id !== generationId));
+      setShareMap((prev) => {
+        const next = new Map(prev);
+        next.delete(generationId);
+        return next;
+      });
+      if (viewingGenerationId === generationId) {
+        // Pick the next generation, or null if none remain.
+        const remaining = generations.filter((g) => g.id !== generationId);
+        setViewingGenerationId(remaining[0]?.id ?? null);
+      }
+      if (currentProjectId) {
+        setProjects((prev) =>
+          prev.map((p) =>
+            p.id === currentProjectId
+              ? { ...p, generationCount: Math.max(0, p.generationCount - 1) }
+              : p,
+          ),
+        );
+      }
+      toast.success("Generation deleted.");
+    } catch {
+      toast.error("Failed to delete generation.");
+    } finally {
+      setDeletingGen(false);
+      setConfirmDeleteGenId(null);
+    }
+  }
+
   // ── Share actions — rendered in both desktop bar and mobile strip ───────
   function renderShareActions(size: "sm" | "md") {
     const btnCls =
@@ -588,9 +718,36 @@ export default function DashboardClient({
             <FolderOpen className="size-3.5" aria-hidden />
             {projects.length > 0 ? "Projects" : "No projects yet"}
           </button>
-          <span className="flex-1 truncate text-center text-xs font-medium text-foreground">
-            {currentProject?.name ?? (currentOriginalFile ? "New project" : "")}
-          </span>
+          <div className="flex flex-1 items-center justify-center min-w-0">
+            {currentProject && renamingHeader ? (
+              <input
+                autoFocus
+                value={headerNameDraft}
+                onChange={(e) => setHeaderNameDraft(e.target.value)}
+                onBlur={commitRenameHeader}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commitRenameHeader();
+                  if (e.key === "Escape") setRenamingHeader(false);
+                }}
+                maxLength={80}
+                className="w-full max-w-[16rem] rounded-md border border-border bg-background px-2 py-1 text-center text-xs font-medium focus:border-brand focus:outline-none"
+              />
+            ) : currentProject ? (
+              <button
+                type="button"
+                onClick={startRenameHeader}
+                className="group inline-flex max-w-full items-center gap-1.5 rounded-md px-2 py-0.5 text-xs font-medium text-foreground hover:bg-muted"
+                title="Rename project"
+              >
+                <span className="truncate">{currentProject.name}</span>
+                <Pencil className="size-3 shrink-0 text-muted-foreground opacity-0 transition group-hover:opacity-100" aria-hidden />
+              </button>
+            ) : (
+              <span className="truncate text-center text-xs font-medium text-foreground">
+                {currentOriginalFile ? "New project" : ""}
+              </span>
+            )}
+          </div>
           <button
             type="button"
             onClick={startNewProject}
@@ -638,105 +795,213 @@ export default function DashboardClient({
             </div>
           )}
 
-          {/* Projects panel overlay */}
-          {showProjects && (
-            <>
-              <div
-                className="absolute inset-0 z-20 bg-background/60 backdrop-blur-sm"
-                onClick={() => setShowProjects(false)}
-              />
-              <div className="absolute inset-y-0 left-0 z-30 flex w-72 flex-col overflow-hidden rounded-r-2xl border-r border-border bg-card shadow-xl">
-                <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                  <h2 className="text-sm font-semibold">Recent projects</h2>
-                  <button
-                    type="button"
-                    onClick={() => setShowProjects(false)}
-                    className="rounded-md p-1 text-muted-foreground hover:bg-muted"
-                    aria-label="Close"
-                  >
-                    <X className="size-4" aria-hidden />
-                  </button>
-                </div>
-                <button
-                  type="button"
-                  onClick={startNewProject}
-                  className="flex items-center gap-2.5 border-b border-border px-4 py-3 text-left text-sm font-medium text-brand transition hover:bg-muted/50"
-                >
-                  <Plus className="size-4 shrink-0" aria-hidden />
-                  New project
-                </button>
-                <div className="flex-1 overflow-y-auto">
-                  {projects.length === 0 && (
-                    <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-                      No saved projects yet.
-                    </p>
-                  )}
-                  {projects.map((project) => {
-                    const isActive = project.id === currentProjectId;
-                    const isLoading = loadingProjectId === project.id;
-                    return (
-                      <button
-                        key={project.id}
-                        type="button"
-                        onClick={() => switchToProject(project)}
-                        className={cn(
-                          "flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-muted/50",
-                          isActive && "bg-muted/60",
-                        )}
-                      >
-                        <div className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-muted">
-                          {project.originalUrl && <FadingThumb src={project.originalUrl} alt="" />}
-                          {isLoading && (
-                            <div className="absolute inset-0 flex items-center justify-center bg-background/60">
-                              <Loader2 className="size-4 animate-spin text-brand" aria-hidden />
-                            </div>
-                          )}
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className={cn("truncate text-sm font-medium", isActive && "text-brand")}>
-                            {project.name}
-                          </p>
-                          <p className="text-xs text-muted-foreground">
-                            {project.generationCount}{" "}
-                            {project.generationCount === 1 ? "generation" : "generations"}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </>
-          )}
         </div>
 
+        {/* Projects panel — desktop sidebar (lg+) and mobile bottom sheet */}
+        {showProjects && (
+          <>
+            <div
+              className="fixed inset-0 z-40 bg-background/60 backdrop-blur-sm"
+              onClick={() => { setShowProjects(false); cancelRenameSidebar(); }}
+            />
+            <div
+              className={cn(
+                "fixed z-50 flex flex-col overflow-hidden border-border bg-card shadow-xl",
+                // Mobile: full-width bottom sheet
+                "inset-x-0 bottom-0 max-h-[80vh] rounded-t-2xl border-t",
+                // Desktop+: left-anchored side panel
+                "lg:inset-y-0 lg:left-0 lg:bottom-auto lg:max-h-none lg:w-80 lg:rounded-none lg:rounded-r-2xl lg:border-r lg:border-t-0",
+              )}
+            >
+              <div className="flex items-center justify-between border-b border-border px-4 py-3">
+                <h2 className="text-sm font-semibold">Recent projects</h2>
+                <button
+                  type="button"
+                  onClick={() => { setShowProjects(false); cancelRenameSidebar(); }}
+                  className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted"
+                  aria-label="Close"
+                >
+                  <X className="size-4" aria-hidden />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={startNewProject}
+                className="flex items-center gap-2.5 border-b border-border px-4 py-3 text-left text-sm font-medium text-brand transition hover:bg-muted/50"
+              >
+                <Plus className="size-4 shrink-0" aria-hidden />
+                New project
+              </button>
+              <div className="flex-1 overflow-y-auto">
+                {projects.length === 0 && (
+                  <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+                    No saved projects yet.
+                  </p>
+                )}
+                {projects.map((project) => {
+                  const isActive = project.id === currentProjectId;
+                  const isLoading = loadingProjectId === project.id;
+                  const isRenaming = renamingId === project.id;
+                  return (
+                    <div
+                      key={project.id}
+                      className={cn(
+                        "group flex items-center gap-3 px-4 py-3 transition hover:bg-muted/50",
+                        isActive && "bg-muted/60",
+                      )}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => !isRenaming && switchToProject(project)}
+                        className="relative size-12 shrink-0 overflow-hidden rounded-lg bg-muted"
+                        aria-label={`Open ${project.name}`}
+                      >
+                        {project.originalUrl && <FadingThumb src={project.originalUrl} alt="" />}
+                        {isLoading && (
+                          <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+                            <Loader2 className="size-4 animate-spin text-brand" aria-hidden />
+                          </div>
+                        )}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        {isRenaming ? (
+                          <input
+                            autoFocus
+                            value={renameDraft}
+                            onChange={(e) => setRenameDraft(e.target.value)}
+                            onBlur={() => handleSidebarRenameSubmit(project)}
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") handleSidebarRenameSubmit(project);
+                              if (e.key === "Escape") cancelRenameSidebar();
+                            }}
+                            maxLength={80}
+                            className="w-full rounded-md border border-border bg-background px-2 py-1 text-sm focus:border-brand focus:outline-none"
+                          />
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => switchToProject(project)}
+                            className="block w-full text-left"
+                          >
+                            <p className={cn("truncate text-sm font-medium", isActive && "text-brand")}>
+                              {project.name}
+                            </p>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {project.creatorLabel ? `${project.creatorLabel} · ` : ""}
+                              {project.generationCount}{" "}
+                              {project.generationCount === 1 ? "generation" : "generations"}
+                            </p>
+                          </button>
+                        )}
+                      </div>
+                      {!isRenaming && (
+                        <div className="flex shrink-0 items-center gap-1 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 lg:opacity-0">
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); startRenameSidebar(project); }}
+                            className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                            aria-label="Rename project"
+                            title="Rename"
+                          >
+                            <Pencil className="size-4" aria-hidden />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); setConfirmDeleteProject(project); }}
+                            className="flex size-9 items-center justify-center rounded-md text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                            aria-label="Delete project"
+                            title="Delete"
+                          >
+                            <X className="size-4" aria-hidden />
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          </>
+        )}
+
         {/* Generation history strip */}
-        {generations.length > 0 && (
+        {generations.length > 0 && currentOriginalUrl && (
           <div className="shrink-0 border-t border-border">
             <div className="flex gap-2 overflow-x-auto px-4 py-2 lg:px-5 lg:py-2.5">
+              {/* Original photo — always first; selecting it shows just the upload */}
+              {(() => {
+                const isViewing = viewingGenerationId === ORIGINAL_VIEW_ID;
+                return (
+                  <div className="flex shrink-0 flex-col items-center gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setViewingGenerationId(ORIGINAL_VIEW_ID)}
+                      title="Original photo"
+                      className={cn(
+                        "relative overflow-hidden rounded-lg border-2 border-dashed transition",
+                        isViewing ? "border-brand" : "border-border hover:border-foreground/40",
+                      )}
+                      style={{ width: 72, height: 54 }}
+                    >
+                      <FadingThumb src={currentOriginalUrl} alt="Original photo" />
+                    </button>
+                    <span
+                      className={cn(
+                        "flex max-w-[72px] items-center gap-0.5 truncate text-[11px] font-medium leading-none",
+                        isViewing ? "text-brand" : "text-muted-foreground",
+                      )}
+                    >
+                      <ImageIcon className="size-3 shrink-0" aria-hidden />
+                      Original
+                    </span>
+                  </div>
+                );
+              })()}
               {generations.map((gen) => {
                 const isViewing = gen.id === viewingGenerationId;
+                const isCustomPrompt = !!gen.custom_prompt_text;
+                const catLbl = categoryLabel(gen.category_id, gen.custom_category_id, customCategories);
+                const stripLabel = isCustomPrompt ? "Custom" : catLbl;
+                const optLbl = optionLabel(gen.category_id, gen.option_id, gen.custom_option_id, gen.custom_prompt_text, customOptions);
                 return (
-                  <button
-                    key={gen.id}
-                    type="button"
-                    onClick={() => setViewingGenerationId(gen.id)}
-                    title={`${categoryLabel(gen.category_id, gen.custom_category_id, customCategories)} · ${optionLabel(gen.category_id, gen.option_id, gen.custom_option_id, gen.custom_prompt_text, customOptions)}`}
-                    className={cn(
-                      "group relative shrink-0 overflow-hidden rounded-lg border-2 transition",
-                      isViewing ? "border-brand" : "border-transparent hover:border-border",
-                    )}
-                    style={{ width: 72, height: 54 }}
-                  >
-                    {gen.outputUrl && (
-                      <FadingThumb src={gen.outputUrl} alt={`${categoryLabel(gen.category_id, gen.custom_category_id, customCategories)} variant`} />
-                    )}
-                    <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/60 to-transparent px-1 pb-0.5">
-                      <p className="truncate text-[9px] font-medium leading-tight text-white">
-                        {categoryLabel(gen.category_id, gen.custom_category_id, customCategories)}
-                      </p>
+                  <div key={gen.id} className="group flex shrink-0 flex-col items-center gap-1">
+                    <div
+                      className={cn(
+                        "relative overflow-hidden rounded-lg border-2 transition",
+                        isViewing ? "border-brand" : "border-border/40 hover:border-border",
+                      )}
+                      style={{ width: 72, height: 54 }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setViewingGenerationId(gen.id)}
+                        title={`${stripLabel} · ${optLbl}`}
+                        className="block size-full"
+                      >
+                        {gen.outputUrl && (
+                          <FadingThumb src={gen.outputUrl} alt={`${stripLabel} variant`} />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); setConfirmDeleteGenId(gen.id); }}
+                        className="absolute right-0.5 top-0.5 flex size-5 items-center justify-center rounded-full bg-background/80 text-muted-foreground opacity-0 transition group-hover:opacity-100 hover:bg-destructive hover:text-white focus:opacity-100"
+                        aria-label="Delete generation"
+                        title="Delete"
+                      >
+                        <X className="size-3" aria-hidden />
+                      </button>
                     </div>
-                  </button>
+                    <span
+                      className={cn(
+                        "block max-w-[72px] truncate text-[11px] font-medium leading-none",
+                        isViewing ? "text-brand" : "text-muted-foreground",
+                      )}
+                      title={stripLabel}
+                    >
+                      {stripLabel || "Variant"}
+                    </span>
+                  </div>
                 );
               })}
             </div>
@@ -847,6 +1112,34 @@ export default function DashboardClient({
           )}
         </div>
       </aside>
+
+      {/* ── Confirm dialogs ──────────────────────────────────────────────── */}
+      <ConfirmDialog
+        open={!!confirmDeleteProject}
+        title={confirmDeleteProject ? `Delete "${confirmDeleteProject.name}"?` : ""}
+        body={
+          confirmDeleteProject
+            ? `This permanently removes ${confirmDeleteProject.generationCount} ${
+                confirmDeleteProject.generationCount === 1 ? "generation" : "generations"
+              } and revokes any share links.`
+            : undefined
+        }
+        confirmLabel="Delete project"
+        destructive
+        busy={deletingProject}
+        onConfirm={() => confirmDeleteProject && handleDeleteProject(confirmDeleteProject)}
+        onCancel={() => setConfirmDeleteProject(null)}
+      />
+      <ConfirmDialog
+        open={!!confirmDeleteGenId}
+        title="Delete this generation?"
+        body="Any share link for this image will stop working."
+        confirmLabel="Delete"
+        destructive
+        busy={deletingGen}
+        onConfirm={() => confirmDeleteGenId && handleDeleteGeneration(confirmDeleteGenId)}
+        onCancel={() => setConfirmDeleteGenId(null)}
+      />
 
       {/* ── Fullscreen image overlay ─────────────────────────────────────── */}
       {overlayImage && (

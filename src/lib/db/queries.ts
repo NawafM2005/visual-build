@@ -27,6 +27,7 @@ export type ProjectRecord = {
   name: string;
   originalUrl: string;
   generationCount: number;
+  creatorLabel: string | null;
   created_at: string;
 };
 
@@ -45,6 +46,15 @@ export type GenerationRecord = {
 
 const SIGNED_URL_TTL = 3600; // 1 hour
 
+// First day of the current UTC month (offsetMonths=-1 → previous month, etc.) as YYYY-MM-DD.
+function monthStartIso(offsetMonths = 0): string {
+  const d = new Date();
+  d.setUTCDate(1);
+  d.setUTCHours(0, 0, 0, 0);
+  d.setUTCMonth(d.getUTCMonth() + offsetMonths);
+  return d.toISOString().slice(0, 10);
+}
+
 export async function getRecentProjects(
   businessId: string,
   limit = 10,
@@ -53,7 +63,7 @@ export async function getRecentProjects(
 
   const { data: projects } = await supabase
     .from("projects")
-    .select("id, name, original_image_path, created_at")
+    .select("id, name, original_image_path, created_at, created_by")
     .eq("business_id", businessId)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -61,6 +71,27 @@ export async function getRecentProjects(
   if (!projects?.length) return [];
 
   const admin = createAdminClient();
+
+  // Map creator user IDs to a display label (name when set, else email).
+  const creatorIds = Array.from(
+    new Set(projects.map((p) => p.created_by).filter((id): id is string => !!id)),
+  );
+  const labelMap = new Map<string, string>();
+  if (creatorIds.length > 0) {
+    const { data: bus } = await admin
+      .from("business_users")
+      .select("user_id, name")
+      .in("user_id", creatorIds);
+    const nameMap = new Map<string, string | null>(
+      (bus ?? []).map((b: { user_id: string; name: string | null }) => [b.user_id, b.name]),
+    );
+    const { data: { users } } = await admin.auth.admin.listUsers({ perPage: 1000 });
+    const emailMap = new Map(users.map((u) => [u.id, u.email ?? ""]));
+    for (const id of creatorIds) {
+      const name = nameMap.get(id)?.trim();
+      labelMap.set(id, name || emailMap.get(id) || "");
+    }
+  }
 
   return Promise.all(
     projects.map(async (p) => {
@@ -80,6 +111,7 @@ export async function getRecentProjects(
         name: p.name,
         originalUrl: urlData?.signedUrl ?? "",
         generationCount: count ?? 0,
+        creatorLabel: p.created_by ? labelMap.get(p.created_by) ?? null : null,
         created_at: p.created_at,
       };
     }),
@@ -138,54 +170,104 @@ export async function getProjectGenerations(
   );
 }
 
+// Sums the monthly_usage counter for a business across all members.
+// Tamper-proof: independent of the generations table (which can be deleted).
+async function sumMonthlyUsage(businessId: string, monthStart: string): Promise<number> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("monthly_usage")
+    .select("used")
+    .eq("business_id", businessId)
+    .eq("month_start", monthStart);
+  return (data ?? []).reduce((acc, r) => acc + ((r as { used: number }).used ?? 0), 0);
+}
+
 export async function getMonthlyGenerationCount(
   businessId: string,
 ): Promise<number> {
-  const supabase = await createClient();
-
-  const startOfMonth = new Date();
-  startOfMonth.setUTCDate(1);
-  startOfMonth.setUTCHours(0, 0, 0, 0);
-
-  const { count } = await supabase
-    .from("generations")
-    .select("id", { count: "exact", head: true })
-    .eq("business_id", businessId)
-    .gte("created_at", startOfMonth.toISOString());
-
-  return count ?? 0;
+  return sumMonthlyUsage(businessId, monthStartIso());
 }
 
 export async function getLastMonthGenerationCount(
   businessId: string,
 ): Promise<number> {
-  const supabase = await createClient();
-
-  const startOfLastMonth = new Date();
-  startOfLastMonth.setUTCDate(1);
-  startOfLastMonth.setUTCHours(0, 0, 0, 0);
-  startOfLastMonth.setUTCMonth(startOfLastMonth.getUTCMonth() - 1);
-
-  const startOfThisMonth = new Date();
-  startOfThisMonth.setUTCDate(1);
-  startOfThisMonth.setUTCHours(0, 0, 0, 0);
-
-  const { count } = await supabase
-    .from("generations")
-    .select("id", { count: "exact", head: true })
-    .eq("business_id", businessId)
-    .gte("created_at", startOfLastMonth.toISOString())
-    .lt("created_at", startOfThisMonth.toISOString());
-
-  return count ?? 0;
+  return sumMonthlyUsage(businessId, monthStartIso(-1));
 }
 
 export type EmployeeUsage = {
   userId: string;
+  name: string | null;
   email: string;
   role: string;
   generationsThisMonth: number;
 };
+
+export type BusinessTeam = {
+  businessId: string;
+  businessName: string;
+  cap: number;
+  generationsThisMonth: number;
+  members: EmployeeUsage[];
+};
+
+// Admin-only view: every business and its members, with per-member generation counts.
+export async function getAllBusinessTeams(): Promise<BusinessTeam[]> {
+  const admin = createAdminClient();
+
+  const { data: businesses } = await admin
+    .from("businesses")
+    .select("id, name, monthly_generation_cap")
+    .order("created_at", { ascending: false });
+
+  if (!businesses?.length) return [];
+
+  const { data: bizUsers } = await admin
+    .from("business_users")
+    .select("user_id, business_id, role, name");
+
+  const { data: usageRows } = await admin
+    .from("monthly_usage")
+    .select("business_id, user_id, used")
+    .eq("month_start", monthStartIso());
+
+  const genByBiz = new Map<string, number>();
+  const genByUser = new Map<string, number>();
+  for (const row of usageRows ?? []) {
+    const r = row as { business_id: string; user_id: string; used: number };
+    genByBiz.set(r.business_id, (genByBiz.get(r.business_id) ?? 0) + r.used);
+    genByUser.set(r.user_id, (genByUser.get(r.user_id) ?? 0) + r.used);
+  }
+
+  const { data: { users } } = await admin.auth.admin.listUsers({ perPage: 1000 });
+  const emailMap = new Map(users.map((u) => [u.id, u.email ?? ""]));
+
+  return businesses.map((biz) => {
+    const memberRows = (bizUsers ?? []).filter((bu) => bu.business_id === biz.id);
+    const members: EmployeeUsage[] = memberRows
+      .map((bu) => ({
+        userId: bu.user_id,
+        name: (bu as { name?: string | null }).name ?? null,
+        email: emailMap.get(bu.user_id) ?? bu.user_id,
+        role: bu.role as string,
+        generationsThisMonth: genByUser.get(bu.user_id) ?? 0,
+      }))
+      .sort((a, b) => {
+        if (b.generationsThisMonth !== a.generationsThisMonth) {
+          return b.generationsThisMonth - a.generationsThisMonth;
+        }
+        if (a.role === "owner" && b.role !== "owner") return -1;
+        if (b.role === "owner" && a.role !== "owner") return 1;
+        return 0;
+      });
+    return {
+      businessId: biz.id,
+      businessName: biz.name,
+      cap: biz.monthly_generation_cap,
+      generationsThisMonth: genByBiz.get(biz.id) ?? 0,
+      members,
+    };
+  });
+}
 
 export async function getEmployeeUsage(
   businessId: string,
@@ -195,26 +277,21 @@ export async function getEmployeeUsage(
 
   const { data: businessUsers } = await supabase
     .from("business_users")
-    .select("user_id, role")
+    .select("user_id, role, name")
     .eq("business_id", businessId);
 
   if (!businessUsers?.length) return [];
 
-  const startOfMonth = new Date();
-  startOfMonth.setUTCDate(1);
-  startOfMonth.setUTCHours(0, 0, 0, 0);
-
-  const { data: genRows } = await supabase
-    .from("generations")
-    .select("created_by")
+  const { data: usageRows } = await supabase
+    .from("monthly_usage")
+    .select("user_id, used")
     .eq("business_id", businessId)
-    .gte("created_at", startOfMonth.toISOString());
+    .eq("month_start", monthStartIso());
 
   const countMap = new Map<string, number>();
-  for (const g of genRows ?? []) {
-    if (g.created_by) {
-      countMap.set(g.created_by, (countMap.get(g.created_by) ?? 0) + 1);
-    }
+  for (const row of usageRows ?? []) {
+    const r = row as { user_id: string; used: number };
+    countMap.set(r.user_id, (countMap.get(r.user_id) ?? 0) + r.used);
   }
 
   const { data: { users } } = await admin.auth.admin.listUsers({ perPage: 1000 });
@@ -223,11 +300,20 @@ export async function getEmployeeUsage(
   return businessUsers
     .map((bu) => ({
       userId: bu.user_id,
+      name: (bu as { name?: string | null }).name ?? null,
       email: emailMap.get(bu.user_id) ?? bu.user_id,
       role: bu.role as string,
       generationsThisMonth: countMap.get(bu.user_id) ?? 0,
     }))
-    .sort((a, b) => b.generationsThisMonth - a.generationsThisMonth);
+    .sort((a, b) => {
+      if (b.generationsThisMonth !== a.generationsThisMonth) {
+        return b.generationsThisMonth - a.generationsThisMonth;
+      }
+      // Owners ranked above members on ties.
+      if (a.role === "owner" && b.role !== "owner") return -1;
+      if (b.role === "owner" && a.role !== "owner") return 1;
+      return 0;
+    });
 }
 
 // Returns category_ids that are hidden for this business

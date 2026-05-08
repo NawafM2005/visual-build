@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, Loader2 } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { BusinessRow } from "./page";
@@ -27,6 +27,7 @@ export default function AdminClient({ businesses }: Props) {
 
   // ── Create Business ────────────────────────────────────────────────────
   const [bizName, setBizName] = useState("");
+  const [ownerName, setOwnerName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [ownerPw, setOwnerPw] = useState("");
   const [bizCap, setBizCap] = useState("100");
@@ -41,12 +42,12 @@ export default function AdminClient({ businesses }: Props) {
       const res = await fetch("/api/admin/businesses", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ businessName: bizName, ownerEmail, ownerPassword: ownerPw, monthlyCap: Number(bizCap) || 100 }),
+        body: JSON.stringify({ businessName: bizName, ownerName, ownerEmail, ownerPassword: ownerPw, monthlyCap: Number(bizCap) || 100 }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed");
-      toast.success(`Created "${bizName}" — owner: ${ownerEmail}`);
-      setBizName(""); setOwnerEmail(""); setOwnerPw(""); setBizCap("100");
+      toast.success(`Created "${bizName}" — owner: ${ownerName.trim() || ownerEmail}`);
+      setBizName(""); setOwnerName(""); setOwnerEmail(""); setOwnerPw(""); setBizCap("100");
       router.refresh();
     } catch (err) {
       setBizError(err instanceof Error ? err.message : "Failed");
@@ -55,8 +56,20 @@ export default function AdminClient({ businesses }: Props) {
     }
   }
 
+  // ── Expanded business rows ─────────────────────────────────────────────
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  function toggleExpanded(id: string) {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
   // ── Add Employee ───────────────────────────────────────────────────────
   const [selBizId, setSelBizId] = useState(businesses[0]?.id ?? "");
+  const [empName, setEmpName] = useState("");
   const [empEmail, setEmpEmail] = useState("");
   const [empPw, setEmpPw] = useState("");
   const [empLoading, setEmpLoading] = useState(false);
@@ -70,13 +83,13 @@ export default function AdminClient({ businesses }: Props) {
       const res = await fetch("/api/admin/employees", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ businessId: selBizId, email: empEmail, password: empPw }),
+        body: JSON.stringify({ businessId: selBizId, name: empName, email: empEmail, password: empPw }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed");
       const biz = businesses.find((b) => b.id === selBizId);
-      toast.success(`Added ${empEmail} to ${biz?.name ?? "business"}`);
-      setEmpEmail(""); setEmpPw("");
+      toast.success(`Added ${empName.trim() || empEmail} to ${biz?.name ?? "business"}`);
+      setEmpName(""); setEmpEmail(""); setEmpPw("");
       router.refresh();
     } catch (err) {
       setEmpError(err instanceof Error ? err.message : "Failed");
@@ -105,6 +118,17 @@ export default function AdminClient({ businesses }: Props) {
                 value={bizName}
                 onChange={(e) => setBizName(e.target.value)}
                 placeholder="Acme Roofing"
+                className={inputCls}
+              />
+            </div>
+            <div>
+              <label htmlFor="owner-name" className={labelCls}>Owner name (optional)</label>
+              <input
+                id="owner-name"
+                type="text"
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                placeholder="Jane Smith"
                 className={inputCls}
               />
             </div>
@@ -178,6 +202,17 @@ export default function AdminClient({ businesses }: Props) {
                 </select>
               </div>
               <div>
+                <label htmlFor="emp-name" className={labelCls}>Employee name (optional)</label>
+                <input
+                  id="emp-name"
+                  type="text"
+                  value={empName}
+                  onChange={(e) => setEmpName(e.target.value)}
+                  placeholder="John Doe"
+                  className={inputCls}
+                />
+              </div>
+              <div>
                 <label htmlFor="emp-email" className={labelCls}>Employee email *</label>
                 <input
                   id="emp-email"
@@ -216,7 +251,7 @@ export default function AdminClient({ businesses }: Props) {
         </section>
       </div>
 
-      {/* ── Businesses table ─────────────────────────────────────────── */}
+      {/* ── Businesses list ─────────────────────────────────────────── */}
       <section className="overflow-hidden rounded-2xl border border-border bg-card">
         <div className="border-b border-border px-5 py-3.5">
           <h2 className="text-sm font-semibold">
@@ -231,55 +266,89 @@ export default function AdminClient({ businesses }: Props) {
             No businesses yet.
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border bg-muted/40">
-                  <th className="px-5 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    Business
-                  </th>
-                  <th className="px-5 py-2.5 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    Owner
-                  </th>
-                  <th className="px-5 py-2.5 text-right text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    Employees
-                  </th>
-                  <th className="px-5 py-2.5 text-right text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    This month
-                  </th>
-                  <th className="px-5 py-2.5 text-right text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                    Cap
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {businesses.map((biz) => {
-                  const pct = biz.cap > 0 ? Math.round((biz.generationsThisMonth / biz.cap) * 100) : 0;
-                  return (
-                    <tr key={biz.id} className="hover:bg-muted/30 transition-colors">
-                      <td className="px-5 py-3 font-medium">{biz.name}</td>
-                      <td className="px-5 py-3 text-muted-foreground">{biz.ownerEmail}</td>
-                      <td className="px-5 py-3 text-right tabular-nums">{biz.employeeCount}</td>
-                      <td className="px-5 py-3 text-right tabular-nums">
-                        <span
-                          className={cn(
-                            pct >= 85 ? "text-red-600 dark:text-red-400" :
-                            pct >= 60 ? "text-amber-600 dark:text-amber-400" :
-                            "text-foreground",
-                          )}
-                        >
-                          {biz.generationsThisMonth}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3 text-right tabular-nums text-muted-foreground">
-                        {biz.cap}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          <ul className="divide-y divide-border">
+            {businesses.map((biz) => {
+              const pct = biz.cap > 0 ? Math.round((biz.generationsThisMonth / biz.cap) * 100) : 0;
+              const isExpanded = expanded.has(biz.id);
+              return (
+                <li key={biz.id}>
+                  <button
+                    type="button"
+                    onClick={() => toggleExpanded(biz.id)}
+                    className="flex w-full items-center gap-3 px-5 py-3 text-left transition hover:bg-muted/30"
+                    aria-expanded={isExpanded}
+                  >
+                    {isExpanded ? (
+                      <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    ) : (
+                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-medium">{biz.name}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        Owner: {biz.ownerLabel}
+                        {biz.ownerLabel !== biz.ownerEmail && biz.ownerEmail !== "—" ? ` (${biz.ownerEmail})` : ""}
+                      </p>
+                    </div>
+                    <div className="hidden shrink-0 sm:block sm:text-right">
+                      <p className="text-xs text-muted-foreground">Members</p>
+                      <p className="text-sm font-semibold tabular-nums">{biz.employeeCount}</p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-xs text-muted-foreground">This month</p>
+                      <p
+                        className={cn(
+                          "text-sm font-semibold tabular-nums",
+                          pct >= 85 ? "text-red-600 dark:text-red-400" :
+                          pct >= 60 ? "text-amber-600 dark:text-amber-400" :
+                          "text-foreground",
+                        )}
+                      >
+                        {biz.generationsThisMonth} / {biz.cap}
+                      </p>
+                    </div>
+                  </button>
+                  {isExpanded && (
+                    <div className="border-t border-border bg-muted/20 px-5 py-3">
+                      <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                        Members ({biz.members.length})
+                      </p>
+                      {biz.members.length === 0 ? (
+                        <p className="py-2 text-sm text-muted-foreground">No members linked yet.</p>
+                      ) : (
+                        <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+                          {biz.members.map((m) => {
+                            const primary = m.name?.trim() || m.email;
+                            const showEmail = !!m.name?.trim();
+                            return (
+                              <li key={m.userId} className="flex items-center gap-3 px-3 py-2.5">
+                                <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold uppercase">
+                                  {primary[0]}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <p className="truncate text-sm font-medium">{primary}</p>
+                                  <p className="truncate text-xs text-muted-foreground">
+                                    {showEmail ? `${m.email} · ` : ""}
+                                    <span className="capitalize">{m.role}</span>
+                                  </p>
+                                </div>
+                                <div className="shrink-0 text-right">
+                                  <p className="text-sm font-semibold tabular-nums">
+                                    {m.generationsThisMonth}
+                                  </p>
+                                  <p className="text-[10px] text-muted-foreground">this month</p>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      )}
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
         )}
       </section>
     </div>

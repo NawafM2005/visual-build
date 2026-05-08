@@ -20,17 +20,18 @@ export async function POST(req: Request) {
   const auth = await verifyAdmin();
   if (!auth.ok) return auth.res;
 
-  let body: { businessId?: string; email?: string; password?: string };
+  let body: { businessId?: string; email?: string; password?: string; name?: string };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const { businessId, email, password } = body;
+  const { businessId, email, password, name } = body;
   if (!businessId?.trim() || !email?.trim() || !password?.trim()) {
     return NextResponse.json({ error: "businessId, email and password are required" }, { status: 400 });
   }
+  const trimmedName = name?.trim() || null;
 
   const admin = createAdminClient();
 
@@ -55,7 +56,7 @@ export async function POST(req: Request) {
   // Link user to business as member
   const { error: linkErr } = await admin
     .from("business_users")
-    .insert({ user_id: authUser.user.id, business_id: businessId.trim(), role: "member" });
+    .insert({ user_id: authUser.user.id, business_id: businessId.trim(), role: "member", name: trimmedName });
   if (linkErr) {
     await admin.auth.admin.deleteUser(authUser.user.id);
     return NextResponse.json({ error: linkErr.message }, { status: 500 });

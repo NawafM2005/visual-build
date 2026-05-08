@@ -453,6 +453,16 @@ export async function POST(req: Request) {
     .update({ output_image_path: outputPath })
     .eq("id", generationId);
 
+  // ── Bump tamper-proof monthly counter ────────────────────────────────────
+  // Decoupled from `generations` rows so deletes can't lower the count.
+  const { error: incErr } = await admin.rpc("increment_monthly_usage", {
+    p_business_id: businessId,
+    p_user_id: user.id,
+  });
+  if (incErr) {
+    console.error("[/api/generate] increment_monthly_usage failed:", incErr);
+  }
+
   // ── Sign URLs ────────────────────────────────────────────────────────────
   const [{ data: origUrlData }, { data: outUrlData }] = await Promise.all([
     admin.storage.from("house-photos").createSignedUrl(originalPath, SIGNED_URL_TTL),
