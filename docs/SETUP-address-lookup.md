@@ -75,3 +75,15 @@ Address lookups should **not** count toward your monthly generation cap. Look at
 ## 7. About the Google watermark
 
 Street View images have the Google logo burned into the bottom-left corner. That's required by Google's terms and must not be cropped. It will appear in every generated "after" image (Gemini will preserve or warp it) — this is acceptable for Street View-sourced photos. Contractors who care about clean output should upload their own photo instead.
+
+## 8. About the cleanup pass (automatic)
+
+When a user clicks a Street View thumbnail, the app sends the image to Gemini for an automatic cleanup before the main generation:
+- **Trees, branches, leaves, and other foliage covering the house are removed**, and the hidden wall/roof/window surface behind them is reconstructed.
+- **Everything else is preserved exactly**: cars, fences, mailboxes, hardscape, people, the sky, the Google watermark.
+- Cleanup typically takes 15–25 seconds. A loader is shown during this time.
+- If cleanup fails for any reason (Gemini error, timeout), a toast appears and the **original** Street View image is used as the fallback — generation still works.
+
+**Cost note:** Each Street View pick now costs **one extra Gemini call** on top of the main generation. This is not counted against your `monthly_generation_cap` (the cap only ticks on the final generation). If you'd like to limit Gemini spend per Street View pick (e.g. a contractor clicking through multiple thumbnails before generating), see the plan file for the per-File caching idea (phase 2).
+
+**Resolution note:** Street View images are now fetched at **1280×1280** (`size=640x640&scale=2`) instead of the prior 600×400. This is the maximum free-tier resolution and the floor required by the Gemini image-edit model. Cost per request is unchanged (Street View Static bills per request, not per pixel).

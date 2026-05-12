@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, MapPin, Search } from "lucide-react";
+import { Loader2, MapPin, Search, Sparkles } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 type CandidateId = "left" | "front" | "right";
@@ -26,6 +27,7 @@ const LABELS: Record<CandidateId, string> = {
 export default function AddressLookup({ onFile, className }: Props) {
   const [address, setAddress] = useState("");
   const [loading, setLoading] = useState(false);
+  const [cleaning, setCleaning] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formattedAddress, setFormattedAddress] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
@@ -67,15 +69,45 @@ export default function AddressLookup({ onFile, className }: Props) {
   }
 
   async function pick(c: Candidate) {
+    setError(null);
+    let rawFile: File;
     try {
       const res = await fetch(c.dataUrl);
       const blob = await res.blob();
-      const file = new File([blob], `streetview-${c.id}.jpg`, {
+      rawFile = new File([blob], `streetview-${c.id}.jpg`, {
         type: "image/jpeg",
       });
-      onFile(file);
     } catch {
       setError("Couldn’t load that image. Pick another or try again.");
+      return;
+    }
+
+    setCleaning(true);
+    try {
+      const form = new FormData();
+      form.append("image", rawFile);
+      const res = await fetch("/api/preprocess-image", {
+        method: "POST",
+        body: form,
+      });
+      const json = (await res.json()) as
+        | { dataUrl: string }
+        | { error: string };
+      if (!res.ok || "error" in json) {
+        throw new Error(("error" in json && json.error) || "Cleanup failed");
+      }
+      const cleanedBlob = await (await fetch(json.dataUrl)).blob();
+      const cleanedFile = new File(
+        [cleanedBlob],
+        `streetview-clean-${c.id}.jpg`,
+        { type: "image/jpeg" },
+      );
+      onFile(cleanedFile);
+    } catch {
+      toast.error("Couldn’t clean up the photo — using the original.");
+      onFile(rawFile);
+    } finally {
+      setCleaning(false);
     }
   }
 
@@ -136,12 +168,23 @@ export default function AddressLookup({ onFile, className }: Props) {
       </div>
 
       <div className="min-h-0 flex-1">
-        {loading ? (
+        {cleaning ? (
+          <div className="flex h-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center">
+            <Sparkles className="size-8 text-brand" aria-hidden />
+            <div>
+              <p className="text-sm font-semibold">Cleaning up the photo…</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Removing trees covering the house. Usually 15–25 seconds.
+              </p>
+            </div>
+            <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
+          </div>
+        ) : loading ? (
           <div className="grid h-full grid-cols-1 gap-2 sm:grid-cols-3">
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="aspect-[3/2] animate-pulse rounded-xl bg-muted"
+                className="aspect-square animate-pulse rounded-xl bg-muted"
               />
             ))}
           </div>
@@ -158,7 +201,7 @@ export default function AddressLookup({ onFile, className }: Props) {
                   key={c.id}
                   type="button"
                   onClick={() => void pick(c)}
-                  className="group relative aspect-[3/2] overflow-hidden rounded-xl border border-border bg-muted transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
+                  className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-muted transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
                   aria-label={`Use ${LABELS[c.id]} view`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}

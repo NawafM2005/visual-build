@@ -184,3 +184,75 @@ export async function generateEdit(
 
   return { imageBuffer: Buffer.from(rawImage.data, "base64"), mimeType: rawImage.mimeType };
 }
+
+const CLEANUP_PROMPT = `You are editing a photograph of a house. Your ONLY task is to remove trees, branches, leaves, bushes, vines, and any foliage that visually covers or obscures any part of the house.
+
+Preserve EVERYTHING else exactly as it appears in the original photo:
+- The house itself: walls, roof, doors, windows, trim, siding, gutters, chimneys.
+- All vehicles (cars, trucks, motorcycles, bikes).
+- All hardscape: driveway, walkway, sidewalk, street, curb, steps.
+- All small objects: mailboxes, signs, address plates, lights, hose reels, fences, planters, garbage bins.
+- People, pets, or any other living thing that is not vegetation.
+- Sky, ground, and the surrounding landscape outside of the foliage covering the house.
+- Any text or watermarks burned into the image — leave them untouched.
+
+Where foliage is removed and the house is revealed, reconstruct the hidden surface plausibly: continue the wall, siding, roofline, window, or trim that was behind the foliage. Match the lighting, color, texture, and perspective of the surrounding visible house surface so the result looks like a single naturally-photographed image.
+
+Do not crop, zoom, or reframe. The output must have the same aspect ratio and framing as the input. Render the result with maximum detail and photographic clarity. Photorealistic — no painterly or illustrated look.`;
+
+export async function cleanupHousePhoto(
+  imageBuffer: Buffer,
+  mimeType: string,
+): Promise<GenerateEditOutput> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not set");
+  }
+
+  console.log(`[gemini] prompt-library=${PROMPT_LIBRARY_VERSION} cleanup/tree-removal`);
+
+  const ai = new GoogleGenAI({ apiKey });
+
+  const response = await ai.models.generateContent({
+    model: MODEL,
+    contents: [
+      {
+        role: "user",
+        parts: [
+          { text: CLEANUP_PROMPT },
+          {
+            inlineData: {
+              mimeType,
+              data: imageBuffer.toString("base64"),
+            },
+          },
+        ],
+      },
+    ],
+  });
+
+  const responseParts = response.candidates?.[0]?.content?.parts ?? [];
+  let rawImage: { data: string; mimeType: string } | null = null;
+  for (const p of responseParts) {
+    const data = p.inlineData?.data;
+    if (data) {
+      rawImage = {
+        data,
+        mimeType: p.inlineData?.mimeType ?? "image/png",
+      };
+      break;
+    }
+  }
+
+  if (!rawImage) {
+    const finishReason = response.candidates?.[0]?.finishReason;
+    const textOnly = responseParts.map((p) => p.text).filter(Boolean).join(" ").trim();
+    throw new Error(
+      `Gemini returned no image (finishReason=${finishReason ?? "unknown"})${
+        textOnly ? `: ${textOnly}` : ""
+      }`,
+    );
+  }
+
+  return { imageBuffer: Buffer.from(rawImage.data, "base64"), mimeType: rawImage.mimeType };
+}

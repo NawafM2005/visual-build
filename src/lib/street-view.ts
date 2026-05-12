@@ -1,7 +1,7 @@
 // Server-only helpers for the address → Street View lookup feature.
 // Never import from a client component — relies on GOOGLE_MAPS_API_KEY.
 
-export const STREET_VIEW_IMAGE_SIZE = { width: 600, height: 400 } as const;
+export const STREET_VIEW_IMAGE_SIZE = { width: 640, height: 640 } as const;
 
 export type GeocodeResult = {
   lat: number;
@@ -162,6 +162,7 @@ async function fetchStreetViewImage(
   url.searchParams.set("heading", heading.toFixed(2));
   url.searchParams.set("pitch", "0");
   url.searchParams.set("fov", "80");
+  url.searchParams.set("scale", "2");
   url.searchParams.set("key", getKey());
 
   let res: Response;
