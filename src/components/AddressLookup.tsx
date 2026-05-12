@@ -133,8 +133,8 @@ export default function AddressLookup({ onFile, className }: Props) {
   }
 
   return (
-    <div className={cn("flex h-full w-full flex-col gap-3", className)}>
-      <div className="rounded-2xl border border-dashed border-border bg-muted/30 p-4">
+    <div className={cn("relative flex h-full w-full flex-col gap-3", className)}>
+      <div className="rounded-2xl border border-dashed border-border bg-muted/30 p-3 sm:p-4">
         <label
           htmlFor="address-lookup-input"
           className="mb-1 block text-sm font-medium"
@@ -189,50 +189,29 @@ export default function AddressLookup({ onFile, className }: Props) {
       </div>
 
       <div className="min-h-0 flex-1">
-        {cleaning ? (
-          <div className="flex h-full flex-col items-center justify-center gap-4 rounded-2xl bg-background/85 p-6 text-center backdrop-blur-sm">
-            <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
-            <div className="flex flex-col items-center gap-1">
-              <p className="text-sm font-semibold">
-                Cleaning up the photo…{" "}
-                <span className="tabular-nums text-muted-foreground">
-                  {cleanupElapsed}s
-                </span>
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Removing trees and framing the house. Usually 15–25 seconds.
-              </p>
-            </div>
-            <div className="h-1 w-48 overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full bg-brand transition-[width] duration-300 ease-out"
-                style={{ width: `${cleanupProgressPct}%` }}
-              />
-            </div>
-          </div>
-        ) : loading ? (
-          <div className="grid h-full grid-cols-1 gap-2 sm:grid-cols-3">
+        {loading ? (
+          <div className="grid h-full grid-cols-3 gap-2">
             {[0, 1, 2].map((i) => (
               <div
                 key={i}
-                className="aspect-square animate-pulse rounded-xl bg-muted"
+                className="aspect-[3/2] animate-pulse rounded-xl bg-muted"
               />
             ))}
           </div>
         ) : candidates.length > 0 ? (
-          <div className="flex h-full flex-col gap-2">
+          <div className="flex h-full min-h-0 flex-col gap-2">
             {formattedAddress && (
-              <p className="text-sm font-medium text-foreground">
+              <p className="break-words text-sm font-medium text-foreground">
                 {formattedAddress}
               </p>
             )}
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <div className="grid grid-cols-3 gap-2">
               {candidates.map((c) => (
                 <button
                   key={c.id}
                   type="button"
                   onClick={() => void pick(c)}
-                  className="group relative aspect-square overflow-hidden rounded-xl border border-border bg-muted transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
+                  className="group relative aspect-[3/2] overflow-hidden rounded-xl border border-border bg-muted transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
                   aria-label={`Use ${LABELS[c.id]} view`}
                 >
                   {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -241,20 +220,20 @@ export default function AddressLookup({ onFile, className }: Props) {
                     alt={`${LABELS[c.id]} view of the house`}
                     className="absolute inset-0 h-full w-full object-cover"
                   />
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 py-1.5 text-left text-xs font-medium text-white">
+                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 py-1 text-left text-[11px] font-medium text-white sm:text-xs">
                     {LABELS[c.id]}
                   </span>
                 </button>
               ))}
             </div>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[11px] leading-tight text-muted-foreground">
               Imagery © Google. The Google watermark must remain on the image.
             </p>
           </div>
         ) : (
-          <div className="flex h-full flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center">
+          <div className="flex h-full min-h-[120px] flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-muted/20 p-4 text-center sm:p-6">
             <MapPin
-              className="mb-2 size-8 text-muted-foreground"
+              className="mb-2 size-7 text-muted-foreground sm:size-8"
               aria-hidden
             />
             <p className="text-sm font-medium">Search any property address</p>
@@ -264,6 +243,29 @@ export default function AddressLookup({ onFile, className }: Props) {
           </div>
         )}
       </div>
+
+      {cleaning && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 rounded-2xl bg-background/90 p-4 text-center backdrop-blur-sm">
+          <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
+          <div className="flex flex-col items-center gap-1">
+            <p className="text-sm font-semibold">
+              Cleaning up the photo…{" "}
+              <span className="tabular-nums text-muted-foreground">
+                {cleanupElapsed}s
+              </span>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Removing trees and framing the house. Usually 15–25 seconds.
+            </p>
+          </div>
+          <div className="h-1 w-48 max-w-[80%] overflow-hidden rounded-full bg-muted">
+            <div
+              className="h-full bg-brand transition-[width] duration-300 ease-out"
+              style={{ width: `${cleanupProgressPct}%` }}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
