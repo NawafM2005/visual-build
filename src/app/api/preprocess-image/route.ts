@@ -4,7 +4,7 @@ import { cleanupHousePhoto } from "@/lib/gemini";
 import { createClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIMES = new Set(["image/jpeg", "image/png"]);

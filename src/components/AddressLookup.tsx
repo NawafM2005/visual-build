@@ -1,9 +1,11 @@
 "use client";
 
-import { useState } from "react";
-import { Loader2, MapPin, Search, Sparkles } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Loader2, MapPin, Search } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+
+const EXPECTED_CLEANUP_MS = 25_000;
 
 type CandidateId = "left" | "front" | "right";
 
@@ -28,9 +30,28 @@ export default function AddressLookup({ onFile, className }: Props) {
   const [address, setAddress] = useState("");
   const [loading, setLoading] = useState(false);
   const [cleaning, setCleaning] = useState(false);
+  const [cleanupElapsed, setCleanupElapsed] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [formattedAddress, setFormattedAddress] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+
+  useEffect(() => {
+    if (!cleaning) {
+      setCleanupElapsed(0);
+      return;
+    }
+    const start = Date.now();
+    const id = setInterval(
+      () => setCleanupElapsed(Math.floor((Date.now() - start) / 1000)),
+      250,
+    );
+    return () => clearInterval(id);
+  }, [cleaning]);
+
+  const cleanupProgressPct = Math.min(
+    95,
+    (cleanupElapsed * 1000 / EXPECTED_CLEANUP_MS) * 100,
+  );
 
   async function submit() {
     const trimmed = address.trim();
@@ -169,15 +190,25 @@ export default function AddressLookup({ onFile, className }: Props) {
 
       <div className="min-h-0 flex-1">
         {cleaning ? (
-          <div className="flex h-full flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-border bg-muted/20 p-6 text-center">
-            <Sparkles className="size-8 text-brand" aria-hidden />
-            <div>
-              <p className="text-sm font-semibold">Cleaning up the photo…</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Removing trees covering the house. Usually 15–25 seconds.
+          <div className="flex h-full flex-col items-center justify-center gap-4 rounded-2xl bg-background/85 p-6 text-center backdrop-blur-sm">
+            <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
+            <div className="flex flex-col items-center gap-1">
+              <p className="text-sm font-semibold">
+                Cleaning up the photo…{" "}
+                <span className="tabular-nums text-muted-foreground">
+                  {cleanupElapsed}s
+                </span>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Removing trees and framing the house. Usually 15–25 seconds.
               </p>
             </div>
-            <Loader2 className="size-5 animate-spin text-muted-foreground" aria-hidden />
+            <div className="h-1 w-48 overflow-hidden rounded-full bg-muted">
+              <div
+                className="h-full bg-brand transition-[width] duration-300 ease-out"
+                style={{ width: `${cleanupProgressPct}%` }}
+              />
+            </div>
           </div>
         ) : loading ? (
           <div className="grid h-full grid-cols-1 gap-2 sm:grid-cols-3">

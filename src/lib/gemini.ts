@@ -10,9 +10,10 @@ import {
 } from "./categories";
 import { BUILT_IN_PROMPTS, buildCustomCategoryPrompt, buildFreeformPrompt } from "./prompts";
 
-// Gemini image-editing model. Confirmed against @google/genai 1.50.x docs as the
-// current image-out model on the Gemini API. If your key only has preview
-const MODEL = "gemini-3.1-flash-image-preview";
+// Gemini image-editing model. Override via env (e.g. GEMINI_IMAGE_MODEL=
+// gemini-3-pro-image-preview) to swap without a code change. Falls back to the
+// newest flash preview that we've confirmed works on the public API.
+const MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image-preview";
 
 export type GenerateEditInput = {
   userImageBuffer: Buffer;
@@ -185,20 +186,23 @@ export async function generateEdit(
   return { imageBuffer: Buffer.from(rawImage.data, "base64"), mimeType: rawImage.mimeType };
 }
 
-const CLEANUP_PROMPT = `You are editing a photograph of a house. Your ONLY task is to remove trees, branches, leaves, bushes, vines, and any foliage that visually covers or obscures any part of the house.
+const CLEANUP_PROMPT = `You are editing a photograph of a house. You have TWO tasks:
 
-Preserve EVERYTHING else exactly as it appears in the original photo:
-- The house itself: walls, roof, doors, windows, trim, siding, gutters, chimneys.
-- All vehicles (cars, trucks, motorcycles, bikes).
-- All hardscape: driveway, walkway, sidewalk, street, curb, steps.
-- All small objects: mailboxes, signs, address plates, lights, hose reels, fences, planters, garbage bins.
+1. Remove trees, branches, leaves, bushes, vines, and any foliage that visually covers or obscures any part of the primary house.
+2. Reframe (crop and/or zoom) the photo so the primary house fills the frame. Exclude neighboring houses, adjacent properties, and other buildings that are not the primary subject. The primary house is the one that is most central, largest, and most directly facing the camera.
+
+Preserve EVERYTHING else inside the new frame exactly as it appears in the original photo:
+- The primary house itself: walls, roof, doors, windows, trim, siding, gutters, chimneys.
+- Vehicles parked at the primary house (cars, trucks, motorcycles, bikes).
+- Hardscape belonging to the primary house: driveway, walkway, front steps, the portion of the sidewalk and street directly in front of it.
+- Small objects on the primary property: mailboxes, signs, address plates, lights, hose reels, fences, planters, garbage bins.
 - People, pets, or any other living thing that is not vegetation.
-- Sky, ground, and the surrounding landscape outside of the foliage covering the house.
-- Any text or watermarks burned into the image — leave them untouched.
+- Sky and ground immediately around the primary house.
+- Any text or watermarks burned into the image — leave them untouched and do not crop them out (the Google watermark must remain visible).
 
 Where foliage is removed and the house is revealed, reconstruct the hidden surface plausibly: continue the wall, siding, roofline, window, or trim that was behind the foliage. Match the lighting, color, texture, and perspective of the surrounding visible house surface so the result looks like a single naturally-photographed image.
 
-Do not crop, zoom, or reframe. The output must have the same aspect ratio and framing as the input. Render the result with maximum detail and photographic clarity. Photorealistic — no painterly or illustrated look.`;
+Do not stretch, skew, or distort the image. Keep a natural rectangular aspect ratio (landscape or close to the original). Render the result with maximum detail and photographic clarity. Photorealistic — no painterly or illustrated look.`;
 
 export async function cleanupHousePhoto(
   imageBuffer: Buffer,
