@@ -22,7 +22,7 @@ import CustomPromptPanel from "@/components/CustomPromptPanel";
 import DownloadMenu, { type DownloadMode } from "@/components/DownloadMenu";
 import GenerateButton from "@/components/GenerateButton";
 import HouseViewer from "@/components/HouseViewer";
-import ImageUploader from "@/components/ImageUploader";
+import PhotoSourcePanel from "@/components/PhotoSourcePanel";
 import { CATEGORIES } from "@/lib/categories";
 import { cn } from "@/lib/utils";
 import { buildBeforeAfterPdf } from "@/lib/pdf/before-after";
@@ -772,7 +772,7 @@ export default function DashboardClient({
               }
             />
           ) : (
-            <ImageUploader onFile={handleFile} />
+            <PhotoSourcePanel onFile={handleFile} />
           )}
 
           {/* Generating overlay */}
