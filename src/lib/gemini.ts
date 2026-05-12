@@ -12,7 +12,7 @@ import { BUILT_IN_PROMPTS, buildCustomCategoryPrompt, buildFreeformPrompt } from
 
 // Gemini image-editing model. Confirmed against @google/genai 1.50.x docs as the
 // current image-out model on the Gemini API. If your key only has preview
-const MODEL = "gemini-3-pro-image-preview";
+const MODEL = "gemini-3.1-flash-image-preview";
 
 export type GenerateEditInput = {
   userImageBuffer: Buffer;
