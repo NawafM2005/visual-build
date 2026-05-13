@@ -1,12 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Check } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  LayoutGrid,
+  MapPin,
+  Sparkles,
+  Wand2,
+} from "lucide-react";
+import type { ReactNode } from "react";
 import { PLAN, PRICING_FAQ } from "@/lib/pricing";
 
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "One flat monthly plan — your whole team, all 5 categories, unlimited shareable visuals. Get set up today.",
+    "One flat monthly plan — 150 generations, your whole team, every category plus custom prompts, address search, and AI photo cleanup.",
   openGraph: {
     title: "VisualBuild Pricing — Simple Flat-Rate for Contractors",
     description:
@@ -84,11 +92,63 @@ export default function PricingPage() {
         </div>
       </section>
 
+      {/* ── WHAT'S ACTUALLY INCLUDED ─────────────────────────────────────── */}
+      <section className="px-4 pb-20 lg:px-8">
+        <div className="mx-auto max-w-4xl">
+          <div className="rounded-2xl border border-border bg-card p-6 lg:p-10">
+            <div className="mb-8 flex items-end justify-between gap-4">
+              <div>
+                <p className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+                  What&rsquo;s actually included
+                </p>
+                <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                  Not just &ldquo;upload and pick.&rdquo;
+                </h2>
+              </div>
+              <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">
+                Every account · every category
+              </span>
+            </div>
+
+            <div className="grid gap-6 sm:grid-cols-2 sm:gap-8">
+              <IncludedRow
+                icon={<Wand2 className="size-5" aria-hidden />}
+                title="Photo cleanup"
+              >
+                Trees, neighbors, and clutter removed automatically. The cleanup
+                pass also runs every time you pull from Street View.
+              </IncludedRow>
+              <IncludedRow
+                icon={<Sparkles className="size-5" aria-hidden />}
+                title="Custom prompt"
+              >
+                Describe any material in plain English. Useful for niche products
+                we don&rsquo;t ship in the catalog.
+              </IncludedRow>
+              <IncludedRow
+                icon={<MapPin className="size-5" aria-hidden />}
+                title="Find by address"
+              >
+                No photo on hand? Type the address. We pull a Street View image
+                with autocomplete-backed search.
+              </IncludedRow>
+              <IncludedRow
+                icon={<LayoutGrid className="size-5" aria-hidden />}
+                title="Custom categories"
+              >
+                Add new categories your team needs. They&rsquo;re shared across all
+                employees and show up on share pages.
+              </IncludedRow>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ── HOW BILLING WORKS ─────────────────────────────────────────────── */}
       <section className="bg-muted/30 px-6 py-16 lg:px-8 lg:py-24">
         <div className="mx-auto max-w-4xl">
           <h2 className="mb-10 text-center text-3xl font-bold tracking-tight sm:text-4xl">
-            Simple by design.
+            Built for the way you actually quote.
           </h2>
           <div className="grid gap-6 sm:grid-cols-3">
             <BillingCard
@@ -164,6 +224,30 @@ function BillingCard({ title, body }: { title: string; body: string }) {
     <div className="rounded-2xl border border-border bg-card p-6">
       <h3 className="mb-2 font-semibold">{title}</h3>
       <p className="text-sm leading-relaxed text-muted-foreground">{body}</p>
+    </div>
+  );
+}
+
+function IncludedRow({
+  icon,
+  title,
+  children,
+}: {
+  icon: ReactNode;
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="flex items-start gap-4">
+      <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+        {icon}
+      </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="text-base font-semibold">{title}</h3>
+        <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
+          {children}
+        </p>
+      </div>
     </div>
   );
 }

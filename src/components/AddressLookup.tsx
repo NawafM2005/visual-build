@@ -10,6 +10,9 @@ const EXPECTED_CLEANUP_MS = 25_000;
 // structured 503/504 response reaches the client before we abort.
 const CLEANUP_TIMEOUT_MS = 115_000;
 
+const AUTOCOMPLETE_DEBOUNCE_MS = 250;
+const AUTOCOMPLETE_MIN_CHARS = 3;
+
 type CandidateId = "left" | "front" | "right";
 
 type Candidate = {
@@ -25,6 +28,13 @@ export type CleanedProject = {
   isNewProject: boolean;
 };
 
+type Prediction = {
+  placeId: string;
+  description: string;
+  mainText: string;
+  secondaryText: string;
+};
+
 type Props = {
   onCleaned: (payload: CleanedProject) => void;
   className?: string;
@@ -36,6 +46,13 @@ const LABELS: Record<CandidateId, string> = {
   right: "Right angle",
 };
 
+function newSessionToken(): string {
+  if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
+    return crypto.randomUUID();
+  }
+  return Math.random().toString(36).slice(2) + Date.now().toString(36);
+}
+
 export default function AddressLookup({ onCleaned, className }: Props) {
   const [address, setAddress] = useState("");
   const [loading, setLoading] = useState(false);
@@ -46,9 +63,20 @@ export default function AddressLookup({ onCleaned, className }: Props) {
   const [candidates, setCandidates] = useState<Candidate[]>([]);
   const cleanupAbortRef = useRef<AbortController | null>(null);
 
+  const [predictions, setPredictions] = useState<Prediction[]>([]);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [highlightedIndex, setHighlightedIndex] = useState(-1);
+  const [selectedPlaceId, setSelectedPlaceId] = useState<string | null>(null);
+  const sessionTokenRef = useRef<string | null>(null);
+  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autocompleteAbortRef = useRef<AbortController | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
   useEffect(() => {
     return () => {
       cleanupAbortRef.current?.abort();
+      autocompleteAbortRef.current?.abort();
+      if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, []);
 
@@ -65,14 +93,96 @@ export default function AddressLookup({ onCleaned, className }: Props) {
     return () => clearInterval(id);
   }, [cleaning]);
 
+  // Click outside closes the dropdown.
+  useEffect(() => {
+    if (!showDropdown) return;
+    function onDocMouseDown(e: MouseEvent) {
+      if (!containerRef.current) return;
+      if (!containerRef.current.contains(e.target as Node)) {
+        setShowDropdown(false);
+      }
+    }
+    document.addEventListener("mousedown", onDocMouseDown);
+    return () => document.removeEventListener("mousedown", onDocMouseDown);
+  }, [showDropdown]);
+
   const cleanupProgressPct = Math.min(
     95,
     (cleanupElapsed * 1000 / EXPECTED_CLEANUP_MS) * 100,
   );
 
-  async function submit() {
+  function ensureSessionToken(): string {
+    if (!sessionTokenRef.current) {
+      sessionTokenRef.current = newSessionToken();
+    }
+    return sessionTokenRef.current;
+  }
+
+  async function fetchPredictions(query: string) {
+    autocompleteAbortRef.current?.abort();
+    const controller = new AbortController();
+    autocompleteAbortRef.current = controller;
+    try {
+      const res = await fetch("/api/places-autocomplete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          input: query,
+          sessionToken: ensureSessionToken(),
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) {
+        // Quietly drop autocomplete failures — don't block the user from
+        // submitting freeform text on Enter.
+        return;
+      }
+      const json = (await res.json()) as { predictions?: Prediction[] };
+      if (controller.signal.aborted) return;
+      const next = json.predictions ?? [];
+      setPredictions(next);
+      setHighlightedIndex(-1);
+      setShowDropdown(next.length > 0);
+    } catch {
+      // Aborted or network error — ignore silently.
+    }
+  }
+
+  function onAddressChange(next: string) {
+    const trimmed = next.slice(0, 250);
+    setAddress(trimmed);
+    // Any edit invalidates a prior pick.
+    if (selectedPlaceId) setSelectedPlaceId(null);
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    if (trimmed.trim().length < AUTOCOMPLETE_MIN_CHARS) {
+      autocompleteAbortRef.current?.abort();
+      setPredictions([]);
+      setShowDropdown(false);
+      return;
+    }
+    debounceRef.current = setTimeout(() => {
+      void fetchPredictions(trimmed.trim());
+    }, AUTOCOMPLETE_DEBOUNCE_MS);
+  }
+
+  function pickPrediction(p: Prediction) {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    autocompleteAbortRef.current?.abort();
+    setAddress(p.description);
+    setSelectedPlaceId(p.placeId);
+    setPredictions([]);
+    setShowDropdown(false);
+    setHighlightedIndex(-1);
+    // Rotate session token — Google's contract is one token per
+    // autocomplete-to-selection session.
+    sessionTokenRef.current = null;
+    void submit({ placeId: p.placeId });
+  }
+
+  async function submit(override?: { placeId?: string }) {
+    const effectivePlaceId = override?.placeId ?? selectedPlaceId;
     const trimmed = address.trim();
-    if (trimmed.length < 5) {
+    if (!effectivePlaceId && trimmed.length < 5) {
       setError("Enter a full street address.");
       return;
     }
@@ -80,11 +190,15 @@ export default function AddressLookup({ onCleaned, className }: Props) {
     setError(null);
     setCandidates([]);
     setFormattedAddress(null);
+    setShowDropdown(false);
     try {
+      const payload: Record<string, string> = effectivePlaceId
+        ? { placeId: effectivePlaceId }
+        : { address: trimmed };
       const res = await fetch("/api/street-view", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ address: trimmed }),
+        body: JSON.stringify(payload),
       });
       const json = (await res.json()) as
         | {
@@ -103,6 +217,40 @@ export default function AddressLookup({ onCleaned, className }: Props) {
       setError("Couldn’t reach the server. Try again.");
     } finally {
       setLoading(false);
+    }
+  }
+
+  function onInputKeyDown(e: React.KeyboardEvent<HTMLInputElement>) {
+    if (loading) return;
+    if (showDropdown && predictions.length > 0) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        setHighlightedIndex((i) => (i + 1) % predictions.length);
+        return;
+      }
+      if (e.key === "ArrowUp") {
+        e.preventDefault();
+        setHighlightedIndex((i) =>
+          i <= 0 ? predictions.length - 1 : i - 1,
+        );
+        return;
+      }
+      if (e.key === "Escape") {
+        e.preventDefault();
+        setShowDropdown(false);
+        return;
+      }
+      if (e.key === "Enter") {
+        if (highlightedIndex >= 0 && highlightedIndex < predictions.length) {
+          e.preventDefault();
+          pickPrediction(predictions[highlightedIndex]);
+          return;
+        }
+      }
+    }
+    if (e.key === "Enter") {
+      e.preventDefault();
+      void submit();
     }
   }
 
@@ -188,7 +336,7 @@ export default function AddressLookup({ onCleaned, className }: Props) {
           Property address
         </label>
         <div className="flex flex-col gap-2 sm:flex-row">
-          <div className="relative flex-1">
+          <div ref={containerRef} className="relative flex-1">
             <MapPin
               className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
               aria-hidden
@@ -197,22 +345,78 @@ export default function AddressLookup({ onCleaned, className }: Props) {
               id="address-lookup-input"
               type="text"
               value={address}
-              onChange={(e) => setAddress(e.target.value.slice(0, 250))}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && !loading) {
-                  e.preventDefault();
-                  void submit();
-                }
+              onChange={(e) => onAddressChange(e.target.value)}
+              onFocus={() => {
+                if (predictions.length > 0) setShowDropdown(true);
               }}
+              onKeyDown={onInputKeyDown}
               placeholder="123 Main St, Springfield, IL"
               disabled={loading}
+              autoComplete="off"
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={showDropdown && predictions.length > 0}
+              aria-controls="address-autocomplete-list"
               className="block w-full rounded-lg border border-border bg-background py-2 pl-8 pr-3 text-sm placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand disabled:opacity-60"
             />
+
+            {showDropdown && predictions.length > 0 && !loading && (
+              <ul
+                id="address-autocomplete-list"
+                role="listbox"
+                className="absolute left-0 right-0 top-full z-20 mt-1 max-h-64 overflow-y-auto rounded-lg border border-border bg-card shadow-md"
+              >
+                {predictions.map((p, idx) => {
+                  const isActive = idx === highlightedIndex;
+                  return (
+                    <li
+                      key={p.placeId}
+                      role="option"
+                      aria-selected={isActive}
+                      onMouseDown={(e) => {
+                        // Prevent input blur before click handler runs.
+                        e.preventDefault();
+                        pickPrediction(p);
+                      }}
+                      onMouseEnter={() => setHighlightedIndex(idx)}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-2 px-3 py-2 text-sm",
+                        isActive ? "bg-muted" : "hover:bg-muted",
+                      )}
+                    >
+                      <MapPin
+                        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-foreground">
+                          {p.mainText}
+                        </span>
+                        {p.secondaryText && (
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {p.secondaryText}
+                          </span>
+                        )}
+                      </span>
+                    </li>
+                  );
+                })}
+                <li
+                  aria-hidden
+                  className="border-t border-border px-3 py-1.5 text-[10px] text-muted-foreground"
+                >
+                  Powered by Google
+                </li>
+              </ul>
+            )}
           </div>
           <button
             type="button"
             onClick={() => void submit()}
-            disabled={loading || address.trim().length < 5}
+            disabled={
+              loading ||
+              (!selectedPlaceId && address.trim().length < 5)
+            }
             className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {loading ? (

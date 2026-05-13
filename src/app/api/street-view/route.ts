@@ -44,15 +44,27 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
   }
 
-  const raw =
+  const rawPlaceId =
+    body && typeof body === "object" && "placeId" in body
+      ? (body as { placeId: unknown }).placeId
+      : null;
+  const placeId = typeof rawPlaceId === "string" ? rawPlaceId.trim() : "";
+
+  const rawAddress =
     body && typeof body === "object" && "address" in body
       ? (body as { address: unknown }).address
       : null;
-  const address = typeof raw === "string" ? raw.trim() : "";
+  const address = typeof rawAddress === "string" ? rawAddress.trim() : "";
 
-  if (address.length < MIN_LEN) {
+  if (!placeId && address.length < MIN_LEN) {
     return NextResponse.json(
       { error: `Address must be at least ${MIN_LEN} characters` },
+      { status: 400 },
+    );
+  }
+  if (placeId.length > 300) {
+    return NextResponse.json(
+      { error: "Invalid placeId" },
       { status: 400 },
     );
   }
@@ -64,7 +76,9 @@ export async function POST(req: Request) {
   }
 
   try {
-    const geo = await geocodeAddress(address);
+    const geo = await geocodeAddress(
+      placeId ? { placeId } : { address },
+    );
     const meta = await fetchPanoramaMetadata(geo.lat, geo.lng);
     const heading0 = computeBearing(meta.panoLat, meta.panoLng, geo.lat, geo.lng);
     const candidates = await fetchStreetViewCandidates(meta.panoId, heading0);

@@ -3,10 +3,22 @@
 import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ArrowRight, ImageUp, Link2, Sparkles, X, ZoomIn } from "lucide-react";
+import {
+  ArrowRight,
+  CornerDownLeft,
+  ImageUp,
+  Link2,
+  MapPin,
+  Plus,
+  Sparkles,
+  Wand2,
+  X,
+  ZoomIn,
+} from "lucide-react";
 import Configurator from "@/components/Configurator";
 import { CATEGORIES, type CategoryId } from "@/lib/categories";
 import { PLAN } from "@/lib/pricing";
+import { cn } from "@/lib/utils";
 
 export default function HomePage() {
   const [demoCategory, setDemoCategory] = useState<CategoryId>("driveway");
@@ -60,6 +72,9 @@ export default function HomePage() {
                 {t}
               </span>
             ))}
+            <span className="italic text-muted-foreground/80">
+              + anything else you sell
+            </span>
           </div>
         </div>
       </div>
@@ -211,6 +226,266 @@ export default function HomePage() {
         </div>
       </section>
 
+      {/* ── BEYOND THE BASICS ─────────────────────────────────────────────── */}
+      <section className="bg-muted/20 px-6 py-16 lg:px-8 lg:py-24">
+        <div className="mx-auto max-w-6xl">
+          <div className="mb-14 text-center">
+            <p className="mb-3 text-xs font-semibold uppercase tracking-[0.2em] text-brand">
+              Beyond the basics
+            </p>
+            <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">
+              Built for messy real-world quotes.
+            </h2>
+            <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground sm:text-lg">
+              Customers don&rsquo;t always send a clean photo, or want a material we ship
+              by default. The tool handles both.
+            </p>
+          </div>
+
+          {/* ── Feature A — AI Photo Cleanup ─────────────────────────────── */}
+          <div className="mb-20 grid items-center gap-10 lg:grid-cols-[1.3fr_1fr] lg:gap-14">
+            <div className="relative rounded-3xl bg-muted/40 p-6 sm:p-8">
+              <div className="grid grid-cols-2 gap-3 sm:gap-5">
+                <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-border bg-card shadow-md sm:aspect-[4/5] sm:-rotate-1">
+                  <Image
+                    src="/cleanup/beforeCleanup.png"
+                    alt="House photo before cleanup — trees and clutter in frame"
+                    fill
+                    sizes="(max-width: 1024px) 50vw, 30vw"
+                    className="object-cover"
+                  />
+                  <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium shadow">
+                    Before
+                  </span>
+                </div>
+                <div className="relative aspect-[3/4] overflow-hidden rounded-2xl border border-border bg-card shadow-md sm:aspect-[4/5] sm:rotate-1">
+                  <Image
+                    src="/cleanup/afterCleanup.png"
+                    alt="House photo after cleanup — centered and clean"
+                    fill
+                    sizes="(max-width: 1024px) 50vw, 30vw"
+                    className="object-cover"
+                  />
+                  <span className="absolute left-2 top-2 rounded-full bg-brand px-2.5 py-1 text-xs font-medium text-brand-foreground shadow">
+                    After
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+                Photo cleanup
+              </p>
+              <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Bad photo? Not your problem.
+              </h3>
+              <p className="mt-4 text-base text-muted-foreground sm:text-lg">
+                Trees, telephone wires, the neighbor&rsquo;s house in the frame — cleanup
+                runs in one click. The AI removes the clutter, centers the customer&rsquo;s
+                home, and upscales the result. The picture you generate from is
+                always clean.
+              </p>
+              <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground ring-1 ring-border">
+                <Wand2 className="size-3.5 text-brand" aria-hidden />
+                One click · Before → After
+              </p>
+            </div>
+          </div>
+
+          {/* ── Feature B — Custom Prompt ────────────────────────────────── */}
+          <div className="mb-20 grid items-center gap-10 lg:grid-cols-[1fr_1.3fr] lg:gap-14">
+            <div className="order-2 lg:order-1">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+                Custom Prompt
+              </p>
+              <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Describe any material. We&rsquo;ll render it.
+              </h3>
+              <p className="mt-4 text-base text-muted-foreground sm:text-lg">
+                Selling a finish we don&rsquo;t have in the catalog? Type it.
+                {" "}&ldquo;Charcoal limestone with copper trim,&rdquo;{" "}
+                &ldquo;reclaimed barn-wood siding,&rdquo;{" "}
+                &ldquo;rust-patina standing seam.&rdquo; Plain English. No preset needed.
+              </p>
+
+              <div className="mt-6 flex items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+                <Sparkles className="size-4 shrink-0 text-brand" aria-hidden />
+                <span className="flex-1 truncate font-mono text-sm text-foreground">
+                  add a modern swimming pool
+                </span>
+                <CornerDownLeft
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
+              </div>
+            </div>
+
+            <div className="order-1 lg:order-2">
+              <div className="overflow-hidden rounded-3xl border border-border bg-card p-2 shadow-md">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted">
+                    <Image
+                      src="/customPrompt/beforeCustom.png"
+                      alt="House before custom prompt"
+                      fill
+                      sizes="(max-width: 1024px) 50vw, 30vw"
+                      className="object-cover"
+                    />
+                    <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium shadow">
+                      Before
+                    </span>
+                  </div>
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted">
+                    <Image
+                      src="/customPrompt/afterCustom.png"
+                      alt="House after custom prompt — typed material rendered onto the home"
+                      fill
+                      sizes="(max-width: 1024px) 50vw, 30vw"
+                      className="object-cover"
+                    />
+                    <span className="absolute left-2 top-2 rounded-full bg-brand px-2.5 py-1 text-xs font-medium text-brand-foreground shadow">
+                      After
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* ── Feature C — Find by Address ──────────────────────────────── */}
+          <div className="mb-20 grid items-center gap-10 lg:grid-cols-2 lg:gap-14">
+            <div>
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+                Find by Address
+              </p>
+              <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                No photo? Just type the address.
+              </h3>
+              <p className="mt-4 text-base text-muted-foreground sm:text-lg">
+                An autocomplete dropdown helps you land on the right place. We pull
+                three Street View angles of the house, you pick the best one, and
+                our cleanup pass runs automatically. Zero copy-paste from Google Maps.
+              </p>
+            </div>
+
+            {/* Static mockup of the dashboard address search */}
+            <div className="rounded-2xl border border-border bg-card p-4 shadow-md">
+              <p className="mb-1 text-sm font-medium">Property address</p>
+              <div className="relative">
+                <div className="flex items-center gap-2 rounded-lg border border-brand bg-background px-3 py-2 ring-1 ring-brand">
+                  <MapPin className="size-4 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="flex-1 text-sm text-foreground">123 Main</span>
+                  <span className="inline-flex items-center gap-1 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">
+                    Find house
+                  </span>
+                </div>
+
+                <ul className="mt-2 overflow-hidden rounded-lg border border-border bg-card shadow-sm">
+                  {[
+                    { main: "123 Main Street", sec: "Springfield, IL, USA" },
+                    { main: "123 Main Avenue", sec: "Burlington, VT, USA", active: true },
+                    { main: "123 Main Road", sec: "Bend, OR, USA" },
+                  ].map((p, idx) => (
+                    <li
+                      key={idx}
+                      className={cn(
+                        "flex items-start gap-2 px-3 py-2 text-sm",
+                        p.active && "bg-muted",
+                      )}
+                    >
+                      <MapPin
+                        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                        aria-hidden
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-foreground">{p.main}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {p.sec}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                  <li className="border-t border-border px-3 py-1.5 text-[10px] text-muted-foreground">
+                    Powered by Google
+                  </li>
+                </ul>
+              </div>
+
+              <div className="mt-4 grid grid-cols-3 gap-2">
+                {(["Left", "Front", "Right"] as const).map((label) => (
+                  <div
+                    key={label}
+                    className="relative aspect-[3/2] overflow-hidden rounded-xl border border-border bg-muted/60"
+                  >
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 py-1 text-[11px] font-medium text-white">
+                      {label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-2 text-[11px] leading-tight text-muted-foreground">
+                Imagery © Google. Pick an angle, cleanup runs automatically.
+              </p>
+            </div>
+          </div>
+
+          {/* ── Feature D — Custom Categories ────────────────────────────── */}
+          <div>
+            <div className="mb-6 text-center">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+                Custom Categories
+              </p>
+              <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Build your own catalog.
+              </h3>
+              <p className="mx-auto mt-4 max-w-2xl text-base text-muted-foreground sm:text-lg">
+                Got a paver line we don&rsquo;t ship? A landscaping material? An
+                exterior-trim product nobody else sells? Spin up a category in
+                30 seconds. Your whole team sees it. Customers see it on share pages.
+              </p>
+            </div>
+
+            <div className="rounded-3xl border border-dashed border-border bg-muted/20 p-6 sm:p-8">
+              <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Built-in
+              </p>
+              <div className="mb-6 flex flex-wrap gap-2">
+                {["Roof", "Driveway", "Front Door", "Garage Door", "Windows"].map(
+                  (c) => (
+                    <span
+                      key={c}
+                      className="rounded-full border border-border bg-card px-3.5 py-1.5 text-sm font-medium text-foreground"
+                    >
+                      {c}
+                    </span>
+                  ),
+                )}
+              </div>
+              <p className="mb-3 text-xs font-medium uppercase tracking-wider text-brand">
+                Yours
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {["Trex Decking", "Cedar Shake", "Acme Pavers — Tuscan Series"].map(
+                  (c) => (
+                    <span
+                      key={c}
+                      className="inline-flex items-center gap-1.5 rounded-full border border-brand/30 bg-brand/10 px-3.5 py-1.5 text-sm font-medium text-brand"
+                    >
+                      <Plus className="size-3.5" aria-hidden />
+                      {c}
+                    </span>
+                  ),
+                )}
+              </div>
+              <p className="mt-6 text-center text-sm text-muted-foreground">
+                5 built-in · everything else is yours.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ── BEFORE / AFTER COPY BREAK ─────────────────────────────────────── */}
       <section className="bg-foreground px-6 py-16 text-background lg:px-8 lg:py-20">
         <div className="mx-auto max-w-4xl">
@@ -264,8 +539,9 @@ export default function HomePage() {
                 One tool that pays for itself<br className="hidden sm:block" /> the first deal it closes.
               </h2>
               <p className="mt-4 text-base text-muted-foreground sm:text-lg">
-                ${PLAN.monthly}/month for your entire team — every category, every employee,
-                {" "}{PLAN.generations} generations a month. No tiers.
+                ${PLAN.monthly}/month covers your whole team:{" "}
+                {PLAN.generations} generations, every category, custom prompts,
+                address search, and cleanup baked in.
               </p>
               <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row">
                 <Link

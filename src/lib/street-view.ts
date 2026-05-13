@@ -39,9 +39,15 @@ function getKey(): string {
   return key;
 }
 
-export async function geocodeAddress(address: string): Promise<GeocodeResult> {
+export async function geocodeAddress(
+  input: { address: string } | { placeId: string },
+): Promise<GeocodeResult> {
   const url = new URL("https://maps.googleapis.com/maps/api/geocode/json");
-  url.searchParams.set("address", address);
+  if ("placeId" in input) {
+    url.searchParams.set("place_id", input.placeId);
+  } else {
+    url.searchParams.set("address", input.address);
+  }
   url.searchParams.set("key", getKey());
 
   let res: Response;
