@@ -33,20 +33,31 @@ import { buildBeforeAfterPdf } from "@/lib/pdf/before-after";
 // Sentinel id used by the generation strip's "Original" pseudo-item.
 const ORIGINAL_VIEW_ID = "__original__";
 
-function FadingThumb({ src, alt, className }: { src: string; alt: string; className?: string }) {
+function FadingThumb({
+  src,
+  alt,
+  className,
+  priority = false,
+}: {
+  src: string;
+  alt: string;
+  className?: string;
+  priority?: boolean;
+}) {
   const [loaded, setLoaded] = useState(false);
   return (
-    <>
+    <div className="relative h-full w-full overflow-hidden">
       {!loaded && <div className="absolute inset-0 animate-pulse bg-muted" />}
       <Image
         src={src}
         alt={alt}
         fill
         unoptimized
+        priority={priority}
         onLoad={() => setLoaded(true)}
         className={cn("object-cover transition-opacity duration-300", loaded ? "opacity-100" : "opacity-0", className)}
       />
-    </>
+    </div>
   );
 }
 import type {
@@ -83,6 +94,7 @@ type Props = {
   hiddenOptionKeys: string[];
   customOptions: CustomOption[];
   customCategories: CustomCategory[];
+  businessName: string;
 };
 
 function friendlyError(status: number, raw: string, code?: string): string {
@@ -167,6 +179,7 @@ export default function DashboardClient({
   hiddenOptionKeys,
   customOptions,
   customCategories,
+  businessName,
 }: Props) {
   // ── Project state ──────────────────────────────────────────────────────
   const [projects, setProjects] = useState<ProjectRecord[]>(initialProjects);
@@ -593,6 +606,8 @@ export default function DashboardClient({
   }
 
   function triggerBlobDownload(blob: Blob, filename: string) {
+    // Desktop only — mobile is handled in handleDownload before any await so
+    // the synchronous user-gesture window is preserved.
     const objectUrl = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = objectUrl;
@@ -601,6 +616,13 @@ export default function DashboardClient({
     a.click();
     a.remove();
     URL.revokeObjectURL(objectUrl);
+  }
+
+  function isMobileViewport() {
+    return (
+      typeof window !== "undefined" &&
+      window.matchMedia("(max-width: 639px)").matches
+    );
   }
 
   function downloadFilename(ext: "jpg" | "pdf") {
@@ -615,7 +637,20 @@ export default function DashboardClient({
 
   async function handleDownload(mode: DownloadMode) {
     if (!generatedUrl) return;
+    const isMobile = isMobileViewport();
+
     if (mode === "image") {
+      // Mobile: navigate directly to the signed image URL in a new tab.
+      // This must happen synchronously (no await first) so iOS Safari honors
+      // the click as a user gesture. The mobile browser then displays the
+      // image with native save / share options.
+      if (isMobile) {
+        const opened = window.open(generatedUrl, "_blank", "noopener,noreferrer");
+        if (!opened) {
+          toast.error("Couldn't open the image. Allow popups for this site.");
+        }
+        return;
+      }
       try {
         const res = await fetch(generatedUrl);
         const blob = await res.blob();
@@ -631,6 +666,19 @@ export default function DashboardClient({
       toast.error("Original photo is unavailable. Try refreshing the page.");
       return;
     }
+
+    // Mobile: open a blank tab synchronously to retain the user gesture, then
+    // fill it with the PDF blob once it's built. iOS Safari blocks window.open
+    // after an await otherwise.
+    let pendingTab: Window | null = null;
+    if (isMobile) {
+      pendingTab = window.open("", "_blank");
+      if (!pendingTab) {
+        toast.error("Couldn't open a new tab. Allow popups for this site.");
+        return;
+      }
+    }
+
     try {
       const viewing = generations.find((g) => g.id === viewingGenerationId) ?? null;
       const optLbl = viewing
@@ -651,9 +699,18 @@ export default function DashboardClient({
         categoryLabel: catLbl,
         optionLabel: optLbl,
         projectName: currentProject?.name ?? "Project",
+        businessName,
       });
-      triggerBlobDownload(blob, downloadFilename("pdf"));
+
+      if (isMobile && pendingTab) {
+        const objectUrl = URL.createObjectURL(blob);
+        pendingTab.location.href = objectUrl;
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 60_000);
+      } else {
+        triggerBlobDownload(blob, downloadFilename("pdf"));
+      }
     } catch (err) {
+      pendingTab?.close();
       const msg = err instanceof Error ? err.message : "Failed to build PDF.";
       toast.error(msg);
     }
@@ -822,6 +879,12 @@ export default function DashboardClient({
       size === "md"
         ? "inline-flex min-h-[40px] items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-sm font-medium hover:bg-muted"
         : "inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-medium hover:bg-muted";
+    // Narrow variant for icon-only / secondary buttons on mobile so they
+    // don't share equal width with primary actions like Copy link.
+    const narrowBtnCls =
+      size === "md"
+        ? btnCls
+        : "inline-flex flex-none items-center justify-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium hover:bg-muted";
     const iconCls = size === "md" ? "size-4" : "size-3.5";
 
     if (!generatedUrl) return null;
@@ -860,7 +923,7 @@ export default function DashboardClient({
                   type="button"
                   disabled={isRevoking}
                   onClick={() => handleRevoke(activeShare.shareId, viewingGenerationId!)}
-                  className={cn(btnCls, "border-destructive/30 text-destructive hover:bg-destructive/10 gap-1")}
+                  className={cn(narrowBtnCls, "border-destructive/30 text-destructive hover:bg-destructive/10")}
                 >
                   {isRevoking ? <Loader2 className={cn(iconCls, "animate-spin")} aria-hidden /> : <Check className={iconCls} aria-hidden />}
                   Yes
@@ -868,7 +931,7 @@ export default function DashboardClient({
                 <button
                   type="button"
                   onClick={() => setConfirmRevokeId(null)}
-                  className={btnCls}
+                  className={narrowBtnCls}
                 >
                   <X className={iconCls} aria-hidden />
                 </button>
@@ -877,7 +940,8 @@ export default function DashboardClient({
               <button
                 type="button"
                 onClick={() => setConfirmRevokeId(viewingGenerationId)}
-                className={cn(btnCls, "text-destructive hover:bg-destructive/10")}
+                className={cn(narrowBtnCls, "text-destructive hover:bg-destructive/10")}
+                aria-label={size === "sm" ? "Revoke share link" : undefined}
               >
                 <Trash2 className={iconCls} aria-hidden />
                 {size === "md" ? "Revoke" : ""}
@@ -1093,7 +1157,7 @@ export default function DashboardClient({
                         )}
                       </div>
                       {!isRenaming && (
-                        <div className="flex shrink-0 items-center gap-1 opacity-0 transition group-hover:opacity-100 focus-within:opacity-100 lg:opacity-0">
+                        <div className="flex shrink-0 items-center gap-1 opacity-100 transition lg:opacity-0 lg:group-hover:opacity-100 lg:focus-within:opacity-100">
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); startRenameSidebar(project); }}
@@ -1250,7 +1314,12 @@ export default function DashboardClient({
       </section>
 
       {/* ── Configurator panel ───────────────────────────────────────────── */}
-      <aside className="flex shrink-0 flex-col border-t border-border bg-card lg:min-h-0 lg:min-w-0 lg:flex-1 lg:basis-[35%] lg:border-l lg:border-t-0">
+      <aside
+        className={cn(
+          "shrink-0 flex-col border-t border-border bg-card lg:min-h-0 lg:min-w-0 lg:flex-1 lg:basis-[35%] lg:border-l lg:border-t-0",
+          currentOriginalUrl ? "flex" : "hidden lg:flex",
+        )}
+      >
         <div className="hidden shrink-0 flex-col gap-1 border-b border-border lg:flex lg:px-6 lg:py-5">
           <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
             Customize

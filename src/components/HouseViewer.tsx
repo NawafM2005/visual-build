@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -15,10 +16,12 @@ function FadingImage({
   src,
   alt,
   className,
+  fit = "cover",
 }: {
   src: string;
   alt: string;
   className?: string;
+  fit?: "cover" | "contain";
 }) {
   const [loaded, setLoaded] = useState(false);
 
@@ -28,12 +31,17 @@ function FadingImage({
       {!loaded && (
         <div className="absolute inset-0 animate-pulse bg-muted" />
       )}
-      <img
+      <Image
         src={src}
         alt={alt}
+        fill
+        unoptimized
+        priority
+        sizes="(max-width: 1024px) 100vw, 65vw"
         onLoad={() => setLoaded(true)}
         className={cn(
-          "h-full w-full object-cover transition-opacity duration-300",
+          "transition-opacity duration-300",
+          fit === "contain" ? "object-contain" : "object-cover",
           loaded ? "opacity-100" : "opacity-0",
           className,
         )}
@@ -88,7 +96,7 @@ export default function HouseViewer({
       )}
       aria-label="View photo fullscreen"
     >
-      <FadingImage src={originalUrl} alt="Uploaded house" className="object-contain" />
+      <FadingImage src={originalUrl} alt="Uploaded house" fit="contain" />
     </button>
   );
 }

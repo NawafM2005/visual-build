@@ -39,6 +39,7 @@ export default async function DashboardPage() {
       hiddenOptionKeys={hiddenOptionKeys}
       customOptions={customOpts}
       customCategories={customCats}
+      businessName={user.businessName}
     />
   );
 }
