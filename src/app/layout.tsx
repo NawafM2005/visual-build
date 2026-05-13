@@ -48,7 +48,6 @@ export const metadata: Metadata = {
       "Show customers exactly what their home will look like before they commit. Photorealistic AI previews in seconds.",
     images: ["/og.jpg"],
   },
-  icons: { icon: "/logo.png", apple: "/logo.png" },
 };
 
 export default function RootLayout({
