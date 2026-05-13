@@ -1,11 +1,14 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, MapPin, Search } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 const EXPECTED_CLEANUP_MS = 25_000;
+// Sits 5s above the server's 110s internal deadline so the server's
+// structured 503/504 response reaches the client before we abort.
+const CLEANUP_TIMEOUT_MS = 115_000;
 
 type CandidateId = "left" | "front" | "right";
 
@@ -15,8 +18,15 @@ type Candidate = {
   dataUrl: string;
 };
 
+export type CleanedProject = {
+  projectId: string;
+  projectName: string;
+  originalUrl: string;
+  isNewProject: boolean;
+};
+
 type Props = {
-  onFile: (file: File) => void;
+  onCleaned: (payload: CleanedProject) => void;
   className?: string;
 };
 
@@ -26,7 +36,7 @@ const LABELS: Record<CandidateId, string> = {
   right: "Right angle",
 };
 
-export default function AddressLookup({ onFile, className }: Props) {
+export default function AddressLookup({ onCleaned, className }: Props) {
   const [address, setAddress] = useState("");
   const [loading, setLoading] = useState(false);
   const [cleaning, setCleaning] = useState(false);
@@ -34,6 +44,13 @@ export default function AddressLookup({ onFile, className }: Props) {
   const [error, setError] = useState<string | null>(null);
   const [formattedAddress, setFormattedAddress] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const cleanupAbortRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    return () => {
+      cleanupAbortRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (!cleaning) {
@@ -90,6 +107,9 @@ export default function AddressLookup({ onFile, className }: Props) {
   }
 
   async function pick(c: Candidate) {
+    // Stale-call guard: ignore extra clicks while a cleanup is in flight.
+    if (cleaning) return;
+
     setError(null);
     let rawFile: File;
     try {
@@ -104,30 +124,56 @@ export default function AddressLookup({ onFile, className }: Props) {
     }
 
     setCleaning(true);
+    const controller = new AbortController();
+    cleanupAbortRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), CLEANUP_TIMEOUT_MS);
+
     try {
       const form = new FormData();
       form.append("image", rawFile);
       const res = await fetch("/api/preprocess-image", {
         method: "POST",
         body: form,
+        signal: controller.signal,
       });
       const json = (await res.json()) as
-        | { dataUrl: string }
-        | { error: string };
+        | {
+            projectId: string;
+            projectName: string;
+            originalUrl: string;
+            isNewProject: boolean;
+          }
+        | { error: string; code?: string };
       if (!res.ok || "error" in json) {
-        throw new Error(("error" in json && json.error) || "Cleanup failed");
+        const code = "code" in json ? json.code : undefined;
+        const msg =
+          code === "MODEL_UNAVAILABLE"
+            ? "The image model is busy right now. Try again in a moment."
+            : code === "MODEL_TIMEOUT"
+            ? "Cleanup is taking too long. Try again in a moment."
+            : ("error" in json && json.error) || "Cleanup failed";
+        throw new Error(msg);
       }
-      const cleanedBlob = await (await fetch(json.dataUrl)).blob();
-      const cleanedFile = new File(
-        [cleanedBlob],
-        `streetview-clean-${c.id}.jpg`,
-        { type: "image/jpeg" },
-      );
-      onFile(cleanedFile);
-    } catch {
-      toast.error("Couldn’t clean up the photo — using the original.");
-      onFile(rawFile);
+      onCleaned({
+        projectId: json.projectId,
+        projectName: json.projectName,
+        originalUrl: json.originalUrl,
+        isNewProject: json.isNewProject,
+      });
+    } catch (err) {
+      const aborted = controller.signal.aborted;
+      const msg = aborted
+        ? "Cleanup took too long. Pick another angle or try again."
+        : err instanceof Error
+        ? err.message
+        : "Couldn’t clean up the photo. Pick another angle or try again.";
+      toast.error(msg);
+      // Stay on the address tab so the user can retry with another thumbnail.
+      // Do NOT push a raw uncleaned image to the dashboard — that would
+      // bypass the cleanup pipeline and write an inconsistent project.
     } finally {
+      clearTimeout(timeoutId);
+      cleanupAbortRef.current = null;
       setCleaning(false);
     }
   }

@@ -7,7 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getMonthlyGenerationCount } from "@/lib/db/queries";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const CATEGORY_IDS: readonly CategoryId[] = CATEGORIES.map((c) => c.id);
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -381,9 +381,15 @@ export async function POST(req: Request) {
   }
 
   // ── Call Gemini ──────────────────────────────────────────────────────────
+  // Compose a deadline signal: aborts on client disconnect OR after 110s
+  // (10s below maxDuration so we get to return a structured error before
+  // Vercel kills the function).
+  const geminiSignal = AbortSignal.any([req.signal, AbortSignal.timeout(110_000)]);
+
   let result;
   try {
     result = await generateEdit({
+      signal: geminiSignal,
       userImageBuffer,
       mimeType: userMimeType,
       categoryId: isBuiltInCategory || isCustomCategory ? categoryId : null,
@@ -402,6 +408,30 @@ export async function POST(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Generation failed";
     console.error("[/api/generate] gemini error:", msg);
+
+    if (req.signal.aborted) {
+      return new Response(null, { status: 499 });
+    }
+    if (err instanceof Error && err.name === "AbortError") {
+      return NextResponse.json(
+        {
+          error:
+            "The image model didn't respond in time. It may be overloaded — try again in a moment.",
+          code: "MODEL_TIMEOUT",
+        },
+        { status: 504 },
+      );
+    }
+    if (/\b503\b|UNAVAILABLE|overloaded/i.test(msg)) {
+      return NextResponse.json(
+        {
+          error:
+            "The image model is temporarily overloaded. Try again in a moment.",
+          code: "MODEL_UNAVAILABLE",
+        },
+        { status: 503 },
+      );
+    }
     return NextResponse.json({ error: msg }, { status: 502 });
   }
 

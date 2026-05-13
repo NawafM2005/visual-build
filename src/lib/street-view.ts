@@ -161,7 +161,7 @@ async function fetchStreetViewImage(
   url.searchParams.set("pano", panoId);
   url.searchParams.set("heading", heading.toFixed(2));
   url.searchParams.set("pitch", "0");
-  url.searchParams.set("fov", "80");
+  url.searchParams.set("fov", "55");
   url.searchParams.set("scale", "2");
   url.searchParams.set("key", getKey());
 

@@ -12,10 +12,15 @@ import { BUILT_IN_PROMPTS, buildCustomCategoryPrompt, buildFreeformPrompt } from
 
 // Gemini image-editing model. Override via env (e.g. GEMINI_IMAGE_MODEL=
 // gemini-3-pro-image-preview) to swap without a code change. Falls back to the
-// newest flash preview that we've confirmed works on the public API.
-const MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-3.1-flash-image-preview";
+// current image-out model on the Gemini API.
+const MODEL =
+  process.env.GEMINI_IMAGE_MODEL || "gemini-3-pro-image-preview";
 
 export type GenerateEditInput = {
+  // Optional abort signal — when it fires (route deadline or client disconnect),
+  // the SDK stops retrying and throws AbortError instead of pinning the
+  // function until maxDuration.
+  signal?: AbortSignal;
   userImageBuffer: Buffer;
   mimeType: string;
   // Built-in category id, "custom" sentinel for the saved custom-category path,
@@ -158,6 +163,7 @@ export async function generateEdit(
   const response = await ai.models.generateContent({
     model: MODEL,
     contents: [{ role: "user", parts }],
+    ...(input.signal ? { config: { abortSignal: input.signal } } : {}),
   });
 
   const responseParts = response.candidates?.[0]?.content?.parts ?? [];
@@ -186,34 +192,79 @@ export async function generateEdit(
   return { imageBuffer: Buffer.from(rawImage.data, "base64"), mimeType: rawImage.mimeType };
 }
 
-const CLEANUP_PROMPT = `You are editing a photograph of a house. You have TWO tasks:
+const CLEANUP_PROMPT = `Treat the attached image as a low-quality reference photo. Your job is to FULLY REPAINT the same scene as a brand-new, professionally-shot high-resolution photograph of the primary house — not a touch-up, not a filter, a complete re-render. Render every pixel from scratch at the full canvas resolution you are given.
 
-1. Remove trees, branches, leaves, bushes, vines, and any foliage that visually covers or obscures any part of the primary house.
-2. Reframe (crop and/or zoom) the photo so the primary house fills the frame. Exclude neighboring houses, adjacent properties, and other buildings that are not the primary subject. The primary house is the one that is most central, largest, and most directly facing the camera.
+Use the reference only to determine: which house is the subject, its overall geometry, its materials and colors, the position of windows and doors, the layout of the front yard, and the lighting direction. Then redraw the scene as if a professional architectural photographer captured the same house with a full-frame DSLR, on a clear day, at the same time of day and from the same angle.
 
-Preserve EVERYTHING else inside the new frame exactly as it appears in the original photo:
-- The primary house itself: walls, roof, doors, windows, trim, siding, gutters, chimneys.
-- Vehicles parked at the primary house (cars, trucks, motorcycles, bikes).
-- Hardscape belonging to the primary house: driveway, walkway, front steps, the portion of the sidewalk and street directly in front of it.
-- Small objects on the primary property: mailboxes, signs, address plates, lights, hose reels, fences, planters, garbage bins.
-- People, pets, or any other living thing that is not vegetation.
-- Sky and ground immediately around the primary house.
-- Any text or watermarks burned into the image — leave them untouched and do not crop them out (the Google watermark must remain visible).
+While repainting, do all of the following:
 
-Where foliage is removed and the house is revealed, reconstruct the hidden surface plausibly: continue the wall, siding, roofline, window, or trim that was behind the foliage. Match the lighting, color, texture, and perspective of the surrounding visible house surface so the result looks like a single naturally-photographed image.
+1. REMOVE all foliage that visually covers or obscures the primary house — trees, branches, leaves, bushes, vines. Where foliage hid part of the house, invent a plausible continuation of the wall, siding, roofline, window, or trim that would have been behind it. Match the lighting, color, and perspective of the rest of the house exactly.
 
-Do not stretch, skew, or distort the image. Keep a natural rectangular aspect ratio (landscape or close to the original). Render the result with maximum detail and photographic clarity. Photorealistic — no painterly or illustrated look.`;
+2. REFRAME so the primary house is the subject. Crop in or zoom in so the primary house fills most of the frame and is horizontally and vertically centered, with comfortable but not excessive margin on all sides. Exclude neighboring houses, adjacent properties, and other buildings that are not the primary subject. The primary house is the one most central, largest, and most directly facing the camera in the reference.
+
+3. UPSCALE — render every surface to true high-resolution detail. Paint:
+   - Roof shingles as individually visible shingles with edges and shadows, not blurred bands.
+   - Siding (clapboard, vinyl, stucco, brick, stone) with crisp seams, grout lines, and material texture.
+   - Window glass with realistic reflections, mullions, and frames; no smeared rectangles.
+   - Doors with visible panels, hardware, and trim.
+   - Trim, gutters, downspouts, fascia as clean architectural lines.
+   - Driveway and walkway with realistic surface texture (asphalt grain, concrete pour lines, paver joints).
+   - Lawn and ground cover with believable grass blades and ground texture, not a green smear.
+
+4. KEEP the result strictly photorealistic. No painterly strokes, no illustration look, no plastic skin-like surfaces, no soft AI smoothing, no over-sharpened halos, no extra detail invented where the reference shows none (do not add fictional roof features, fictional chimneys, fictional landscaping). Match the actual house — just render it crisply, as if shot with much better equipment.
+
+Preserve from the reference (do not invent or remove these):
+- The primary house's overall shape, color palette, and material types.
+- Vehicles parked at the primary house, mailboxes, signs, address plates, lights, fences, planters.
+- People or pets that are present (if any).
+- The Google "© Google" watermark burned into the image — keep it visible, do not crop it out.
+
+Output as a single sharp landscape photograph that fully uses the canvas you are given. No stretching, no skew, no distortion, no aspect-ratio change from the reference's natural landscape orientation.`;
+
+// Pre-upscale the cleanup input so Gemini Pro renders onto a bigger canvas.
+// The model preserves rather than enlarges input resolution, so handing it
+// more pixels is the only reliable way to get a sharper output.
+const CLEANUP_UPSCALE_TARGET = 2560;
+
+async function preUpscaleForCleanup(
+  imageBuffer: Buffer,
+): Promise<{ buffer: Buffer; mimeType: "image/jpeg" }> {
+  const meta = await sharp(imageBuffer).metadata();
+  const longSide = Math.max(meta.width ?? 0, meta.height ?? 0);
+
+  if (longSide === 0 || longSide >= CLEANUP_UPSCALE_TARGET) {
+    const buffer = await sharp(imageBuffer).jpeg({ quality: 92 }).toBuffer();
+    return { buffer, mimeType: "image/jpeg" };
+  }
+
+  const scale = Math.min(2, CLEANUP_UPSCALE_TARGET / longSide);
+  const targetWidth = Math.round((meta.width ?? longSide) * scale);
+
+  const buffer = await sharp(imageBuffer)
+    .resize({ width: targetWidth, kernel: "lanczos3" })
+    .jpeg({ quality: 92 })
+    .toBuffer();
+  return { buffer, mimeType: "image/jpeg" };
+}
 
 export async function cleanupHousePhoto(
   imageBuffer: Buffer,
-  mimeType: string,
+  // Kept for API stability; preUpscaleForCleanup normalizes to JPEG.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _mimeType: string,
+  signal?: AbortSignal,
 ): Promise<GenerateEditOutput> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error("GEMINI_API_KEY is not set");
   }
 
-  console.log(`[gemini] prompt-library=${PROMPT_LIBRARY_VERSION} cleanup/tree-removal`);
+  const { buffer: upscaledBuffer, mimeType: upscaledMime } =
+    await preUpscaleForCleanup(imageBuffer);
+
+  console.log(
+    `[gemini] prompt-library=${PROMPT_LIBRARY_VERSION} cleanup/repaint upscaled=${upscaledBuffer.length}b`,
+  );
 
   const ai = new GoogleGenAI({ apiKey });
 
@@ -226,13 +277,14 @@ export async function cleanupHousePhoto(
           { text: CLEANUP_PROMPT },
           {
             inlineData: {
-              mimeType,
-              data: imageBuffer.toString("base64"),
+              mimeType: upscaledMime,
+              data: upscaledBuffer.toString("base64"),
             },
           },
         ],
       },
     ],
+    ...(signal ? { config: { abortSignal: signal } } : {}),
   });
 
   const responseParts = response.candidates?.[0]?.content?.parts ?? [];

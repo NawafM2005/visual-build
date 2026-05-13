@@ -13,9 +13,12 @@ import {
   RefreshCcw,
   Share2,
   Trash2,
+  Wand2,
   X,
 } from "lucide-react";
+import type { CleanedProject } from "@/components/AddressLookup";
 import { toast } from "sonner";
+import CleanupModal, { type CleanupPhase } from "@/components/CleanupModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DashboardConfigurator, { CUSTOM_PROMPT_CATEGORY_ID } from "@/components/DashboardConfigurator";
 import CustomPromptPanel from "@/components/CustomPromptPanel";
@@ -53,8 +56,12 @@ import type {
   CustomCategory,
 } from "@/lib/db/queries";
 
-const GENERATE_TIMEOUT_MS = 60_000;
+// Sits 5s above the server's 110s internal deadline so the server's
+// structured 503/504 response reaches the client before we abort.
+const GENERATE_TIMEOUT_MS = 115_000;
 const EXPECTED_GENERATION_MS = 25_000;
+const CLEANUP_TIMEOUT_MS = 115_000;
+const EXPECTED_CLEANUP_MS = 30_000;
 
 type ApiResponse = {
   projectId: string;
@@ -78,9 +85,13 @@ type Props = {
   customCategories: CustomCategory[];
 };
 
-function friendlyError(status: number, raw: string): string {
+function friendlyError(status: number, raw: string, code?: string): string {
   if (status === 0) return "Network problem. Check your connection and try again.";
   if (status === 402) return raw;
+  if (code === "MODEL_UNAVAILABLE")
+    return "The image model is busy right now. Wait a few seconds and try again.";
+  if (code === "MODEL_TIMEOUT")
+    return "The image model is taking too long — it may be overloaded. Try again in a moment.";
   if (status >= 500) return "We couldn't generate this — try a different photo or angle.";
   return raw || "Generation failed. Please try again.";
 }
@@ -189,6 +200,14 @@ export default function DashboardClient({
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
 
+  // ── Cleanup ────────────────────────────────────────────────────────────
+  const [cleanupPhase, setCleanupPhase] = useState<CleanupPhase | null>(null);
+  const [cleaningElapsed, setCleaningElapsed] = useState(0);
+  const [cleanedDataUrl, setCleanedDataUrl] = useState<string | null>(null);
+  const [cleanupBeforeUrl, setCleanupBeforeUrl] = useState<string | null>(null);
+  const cleanupAbortRef = useRef<AbortController | null>(null);
+  const isCleaning = cleanupPhase === "running" || cleanupPhase === "committing";
+
   // ── Projects panel ─────────────────────────────────────────────────────
   const [showProjects, setShowProjects] = useState(false);
   const [loadingProjectId, setLoadingProjectId] = useState<string | null>(null);
@@ -231,6 +250,19 @@ export default function DashboardClient({
     return () => clearInterval(id);
   }, [isGenerating]);
 
+  useEffect(() => {
+    if (cleanupPhase !== "running") { setCleaningElapsed(0); return; }
+    const start = Date.now();
+    const id = setInterval(() => setCleaningElapsed(Math.floor((Date.now() - start) / 1000)), 250);
+    return () => clearInterval(id);
+  }, [cleanupPhase]);
+
+  useEffect(() => {
+    return () => {
+      cleanupAbortRef.current?.abort();
+    };
+  }, []);
+
   // ── Keyboard ───────────────────────────────────────────────────────────
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -249,8 +281,18 @@ export default function DashboardClient({
     (!!currentOriginalFile || !!currentProjectId) &&
     optionReady &&
     customPromptReady &&
-    !isGenerating;
+    !isGenerating &&
+    !isCleaning;
+  const canCleanup =
+    (!!currentOriginalFile || !!currentProjectId) &&
+    !isGenerating &&
+    !isCleaning &&
+    !viewingGenerationId;
   const progressPct = Math.min(95, (elapsed * 1000 / EXPECTED_GENERATION_MS) * 100);
+  const cleaningProgressPct = Math.min(
+    95,
+    (cleaningElapsed * 1000 / EXPECTED_CLEANUP_MS) * 100,
+  );
   const currentProject = projects.find((p) => p.id === currentProjectId) ?? null;
   const activeShare = viewingGenerationId ? shareMap.get(viewingGenerationId) : null;
 
@@ -266,6 +308,157 @@ export default function DashboardClient({
     setCustomPromptText("");
     setCustomPromptImage(null);
     setError(null);
+  }
+
+  function applyCleanedProject(payload: CleanedProject) {
+    if (currentOriginalUrl?.startsWith("blob:")) URL.revokeObjectURL(currentOriginalUrl);
+    setCurrentProjectId(payload.projectId);
+    setCurrentOriginalUrl(payload.originalUrl);
+    setCurrentOriginalFile(null);
+    setViewingGenerationId(null);
+    setError(null);
+    if (payload.isNewProject) {
+      setGenerations([]);
+      setShareMap(new Map());
+      setProjects((prev) => [
+        {
+          id: payload.projectId,
+          name: payload.projectName,
+          originalUrl: payload.originalUrl,
+          generationCount: 0,
+          creatorLabel: null,
+          created_at: new Date().toISOString(),
+        },
+        ...prev.slice(0, 9),
+      ]);
+    } else {
+      // Replace mode: keep existing generations in history but show the new
+      // original. Refresh the project list entry so its thumbnail matches.
+      setProjects((prev) =>
+        prev.map((p) =>
+          p.id === payload.projectId
+            ? { ...p, originalUrl: payload.originalUrl, name: payload.projectName || p.name }
+            : p,
+        ),
+      );
+    }
+  }
+
+  function openCleanupModal() {
+    if (!canCleanup) return;
+    setCleanupBeforeUrl(currentOriginalUrl);
+    setCleanedDataUrl(null);
+    setCleanupPhase("intro");
+  }
+
+  function closeCleanupModal() {
+    cleanupAbortRef.current?.abort();
+    cleanupAbortRef.current = null;
+    setCleanupPhase(null);
+    setCleanedDataUrl(null);
+    setCleanupBeforeUrl(null);
+  }
+
+  async function startCleanup() {
+    if (!currentProjectId && !currentOriginalFile) return;
+    setError(null);
+    setCleanupPhase("running");
+
+    const controller = new AbortController();
+    cleanupAbortRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), CLEANUP_TIMEOUT_MS);
+
+    try {
+      const fd = new FormData();
+      if (currentProjectId) fd.append("projectId", currentProjectId);
+      else if (currentOriginalFile) fd.append("image", currentOriginalFile);
+
+      const res = await fetch("/api/preprocess-image/preview", {
+        method: "POST",
+        body: fd,
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        let serverMsg = "";
+        let serverCode: string | undefined;
+        try {
+          const j = await res.json();
+          if (j?.error) serverMsg = j.error;
+          if (typeof j?.code === "string") serverCode = j.code;
+        } catch {}
+        throw new Error(friendlyError(res.status, serverMsg, serverCode));
+      }
+
+      const data = (await res.json()) as {
+        cleanedDataUrl: string;
+        beforeUrl: string | null;
+      };
+      setCleanedDataUrl(data.cleanedDataUrl);
+      if (data.beforeUrl) setCleanupBeforeUrl(data.beforeUrl);
+      setCleanupPhase("preview");
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.name === "AbortError"
+          ? "Cleanup took too long — the image model may be overloaded. Try again in a moment."
+          : err instanceof TypeError
+          ? friendlyError(0, "")
+          : err instanceof Error
+          ? err.message
+          : "Cleanup failed.";
+      setError(msg);
+      toast.error(msg);
+      setCleanupPhase(null);
+      setCleanedDataUrl(null);
+      setCleanupBeforeUrl(null);
+    } finally {
+      clearTimeout(timeoutId);
+      cleanupAbortRef.current = null;
+    }
+  }
+
+  async function commitCleanup() {
+    if (!cleanedDataUrl) return;
+    setCleanupPhase("committing");
+    setError(null);
+
+    try {
+      const blob = await (await fetch(cleanedDataUrl)).blob();
+      const cleanedFile = new File([blob], "cleaned.jpg", { type: "image/jpeg" });
+
+      const fd = new FormData();
+      fd.append("cleanedImage", cleanedFile);
+      if (currentProjectId) fd.append("projectId", currentProjectId);
+
+      const res = await fetch("/api/preprocess-image/commit", {
+        method: "POST",
+        body: fd,
+      });
+
+      if (!res.ok) {
+        let serverMsg = "";
+        let serverCode: string | undefined;
+        try {
+          const j = await res.json();
+          if (j?.error) serverMsg = j.error;
+          if (typeof j?.code === "string") serverCode = j.code;
+        } catch {}
+        throw new Error(friendlyError(res.status, serverMsg, serverCode));
+      }
+
+      const data = (await res.json()) as CleanedProject;
+      applyCleanedProject(data);
+      toast.success("Cleanup complete!");
+      setCleanupPhase(null);
+      setCleanedDataUrl(null);
+      setCleanupBeforeUrl(null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Couldn't save cleanup.";
+      setError(msg);
+      toast.error(msg);
+      // Leave the modal in preview so the user can retry the commit.
+      setCleanupPhase("preview");
+    }
   }
 
   function startNewProject() {
@@ -341,8 +534,13 @@ export default function DashboardClient({
 
       if (!res.ok) {
         let serverMsg = "";
-        try { const j = await res.json(); if (j?.error) serverMsg = j.error; } catch {}
-        throw new Error(friendlyError(res.status, serverMsg));
+        let serverCode: string | undefined;
+        try {
+          const j = await res.json();
+          if (j?.error) serverMsg = j.error;
+          if (typeof j?.code === "string") serverCode = j.code;
+        } catch {}
+        throw new Error(friendlyError(res.status, serverMsg, serverCode));
       }
 
       const data: ApiResponse = await res.json();
@@ -381,7 +579,7 @@ export default function DashboardClient({
     } catch (err) {
       const msg =
         err instanceof Error && err.name === "AbortError"
-          ? "Generation took too long (over 60 seconds). Try a smaller photo."
+          ? "Generation took too long — the image model may be overloaded. Try again in a moment."
           : err instanceof TypeError
           ? friendlyError(0, "")
           : err instanceof Error ? err.message : "Generation failed.";
@@ -772,10 +970,10 @@ export default function DashboardClient({
               }
             />
           ) : (
-            <PhotoSourcePanel onFile={handleFile} />
+            <PhotoSourcePanel onFile={handleFile} onCleaned={applyCleanedProject} />
           )}
 
-          {/* Generating overlay */}
+          {/* Generating overlay (cleanup progress lives inside CleanupModal) */}
           {isGenerating && (
             <div className="absolute inset-3 z-10 flex flex-col items-center justify-center gap-4 rounded-2xl bg-background/85 backdrop-blur-sm lg:inset-4">
               <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
@@ -1012,20 +1210,35 @@ export default function DashboardClient({
         {currentOriginalUrl && (
           <div className="hidden shrink-0 flex-wrap items-center gap-2 border-t border-border px-4 py-2 md:flex lg:px-5">
             {renderShareActions("md")}
-            <label className="ml-auto inline-flex min-h-[40px] cursor-pointer items-center gap-2 px-2 text-sm text-muted-foreground hover:text-foreground">
-              <input
-                type="file"
-                accept="image/jpeg,image/png"
-                className="sr-only"
-                onChange={(e) => {
-                  const f = e.target.files?.[0];
-                  if (f) handleFile(f);
-                  e.target.value = "";
-                }}
-              />
-              <RefreshCcw className="size-4" aria-hidden />
-              Different photo
-            </label>
+            <div className="ml-auto flex items-center gap-2">
+              {!viewingGenerationId && (
+                <button
+                  type="button"
+                  onClick={openCleanupModal}
+                  disabled={!canCleanup}
+                  aria-label="Cleanup photo — remove trees and upscale"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-brand-foreground shadow-sm transition hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Wand2 className="size-4" aria-hidden />
+                  Cleanup
+                </button>
+              )}
+              <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 px-2 text-sm text-muted-foreground hover:text-foreground">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png"
+                  className="sr-only"
+                  disabled={isGenerating || isCleaning}
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) handleFile(f);
+                    e.target.value = "";
+                  }}
+                />
+                <RefreshCcw className="size-4" aria-hidden />
+                Different photo
+              </label>
+            </div>
           </div>
         )}
 
@@ -1094,11 +1307,24 @@ export default function DashboardClient({
           {currentOriginalUrl && (
             <div className="flex flex-wrap items-center gap-1.5 md:hidden">
               {renderShareActions("sm")}
+              {!viewingGenerationId && (
+                <button
+                  type="button"
+                  onClick={openCleanupModal}
+                  disabled={!canCleanup}
+                  aria-label="Cleanup photo — remove trees and upscale"
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-brand px-2 py-1.5 text-xs font-semibold text-brand-foreground shadow-sm transition hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Wand2 className="size-3.5" aria-hidden />
+                  Cleanup
+                </button>
+              )}
               <label className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-medium hover:bg-muted">
                 <input
                   type="file"
                   accept="image/jpeg,image/png"
                   className="sr-only"
+                  disabled={isGenerating || isCleaning}
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     if (f) handleFile(f);
@@ -1112,6 +1338,20 @@ export default function DashboardClient({
           )}
         </div>
       </aside>
+
+      {/* ── Cleanup modal ────────────────────────────────────────────────── */}
+      <CleanupModal
+        open={cleanupPhase !== null}
+        phase={cleanupPhase ?? "intro"}
+        beforeUrl={cleanupBeforeUrl}
+        cleanedUrl={cleanedDataUrl}
+        elapsed={cleaningElapsed}
+        progressPct={cleaningProgressPct}
+        onStart={startCleanup}
+        onReplace={commitCleanup}
+        onKeep={closeCleanupModal}
+        onCancel={closeCleanupModal}
+      />
 
       {/* ── Confirm dialogs ──────────────────────────────────────────────── */}
       <ConfirmDialog

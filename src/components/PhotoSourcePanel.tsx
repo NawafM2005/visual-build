@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ImageUp, MapPin } from "lucide-react";
-import AddressLookup from "@/components/AddressLookup";
+import AddressLookup, { type CleanedProject } from "@/components/AddressLookup";
 import ImageUploader from "@/components/ImageUploader";
 import { cn } from "@/lib/utils";
 
@@ -10,10 +10,11 @@ type Source = "upload" | "address";
 
 type Props = {
   onFile: (file: File) => void;
+  onCleaned: (payload: CleanedProject) => void;
   className?: string;
 };
 
-export default function PhotoSourcePanel({ onFile, className }: Props) {
+export default function PhotoSourcePanel({ onFile, onCleaned, className }: Props) {
   const [source, setSource] = useState<Source>("upload");
 
   return (
@@ -41,7 +42,7 @@ export default function PhotoSourcePanel({ onFile, className }: Props) {
         {source === "upload" ? (
           <ImageUploader onFile={onFile} />
         ) : (
-          <AddressLookup onFile={onFile} />
+          <AddressLookup onCleaned={onCleaned} />
         )}
       </div>
     </div>
