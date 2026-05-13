@@ -107,10 +107,12 @@ async function main() {
   console.log(`saved src/app/apple-icon.png (180x180)`);
 
   // Legacy /favicon.ico — wrap a 32x32 PNG inside an ICO container so older
-  // browsers and direct /favicon.ico fetches stay fresh.
+  // browsers and direct /favicon.ico fetches stay fresh. Turbopack's ICO
+  // decoder requires the embedded PNG to be RGBA, so ensureAlpha() + force.
   const ico32 = await sharp(master)
     .resize(32, 32, { fit: "cover", kernel: "lanczos3" })
-    .png({ compressionLevel: 9 })
+    .ensureAlpha()
+    .png({ compressionLevel: 9, force: true })
     .toBuffer();
   const icoBytes = wrapPngInIco(ico32);
   await writeFile(resolve(appDir, "favicon.ico"), icoBytes);
