@@ -80,10 +80,25 @@ async function main() {
   const scriptOutDir = resolve(root, "scripts/out");
   await mkdir(scriptOutDir, { recursive: true });
 
-  // 1024 master — keep a reference copy for review / re-export.
+  // Rounded-square alpha mask. Gemini renders the icon on a white canvas;
+  // composite this mask so the corners outside the blue squircle become
+  // transparent (no white halo when the favicon shows on dark UIs / iOS).
+  // Radius is tuned to sit just inside the visible blue edge to clip the
+  // anti-aliased white halo. Adjust if a future generation has a different
+  // visual corner radius.
+  const ICON_SIZE = 1024;
+  const CORNER_RADIUS = 210;
+  const maskSvg = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${ICON_SIZE}" height="${ICON_SIZE}"><rect x="0" y="0" width="${ICON_SIZE}" height="${ICON_SIZE}" rx="${CORNER_RADIUS}" ry="${CORNER_RADIUS}" fill="white"/></svg>`,
+  );
+  const mask = await sharp(maskSvg).png().toBuffer();
+
+  // 1024 master — masked to transparent corners; kept for review / re-export.
   const master = await sharp(rawBuffer)
-    .resize(1024, 1024, { fit: "cover" })
-    .png({ compressionLevel: 9 })
+    .resize(ICON_SIZE, ICON_SIZE, { fit: "cover" })
+    .ensureAlpha()
+    .composite([{ input: mask, blend: "dest-in" }])
+    .png({ compressionLevel: 9, force: true })
     .toBuffer();
   await writeFile(resolve(scriptOutDir, "favicon-master.png"), master);
   console.log(`saved scripts/out/favicon-master.png (1024x1024)`);
