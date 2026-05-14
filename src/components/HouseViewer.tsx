@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -34,19 +33,17 @@ function FadingImage({
       {!isLoaded && (
         <div className="absolute inset-0 animate-pulse bg-muted" />
       )}
-      <Image
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
         ref={(el) => {
           if (el?.complete && el.naturalWidth > 0) setLoadedSrc(src);
         }}
         src={src}
         alt={alt}
-        fill
-        unoptimized
-        priority
-        sizes="(max-width: 1024px) 100vw, 65vw"
         onLoad={() => setLoadedSrc(src)}
+        onError={() => setLoadedSrc(src)}
         className={cn(
-          "transition-opacity duration-300",
+          "absolute inset-0 h-full w-full transition-opacity duration-300",
           fit === "contain" ? "object-contain" : "object-cover",
           isLoaded ? "opacity-100" : "opacity-0",
           className,
