@@ -7,15 +7,16 @@ import {
   ArrowRight,
   ImageIcon,
   Loader2,
-  Sparkles,
+  RefreshCcw,
   Wand2,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import DashboardConfigurator from "@/components/DashboardConfigurator";
+import GenerateButton from "@/components/GenerateButton";
 import HouseViewer from "@/components/HouseViewer";
-import TryDashboardConfigurator from "@/components/TryDashboardConfigurator";
 import TryPhotoSourcePanel from "@/components/TryPhotoSourcePanel";
-import { type CategoryId } from "@/lib/categories";
+import TryLockedFreeformPanel from "@/components/TryLockedFreeformPanel";
 import { cn } from "@/lib/utils";
 
 const ACTION_TIMEOUT_MS = 120_000;
@@ -54,7 +55,7 @@ export default function TryDashboardClient({ initialCount }: Props) {
   const [original, setOriginal] = useState<Original | null>(null);
   const [generatedUrl, setGeneratedUrl] = useState<string | null>(null);
 
-  const [selectedCategory, setSelectedCategory] = useState<CategoryId>("roof");
+  const [selectedCategory, setSelectedCategory] = useState<string>("roof");
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
 
   const [isGenerating, setIsGenerating] = useState(false);
@@ -62,11 +63,11 @@ export default function TryDashboardClient({ initialCount }: Props) {
   const [progress, setProgress] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [overlay, setOverlay] = useState<{ url: string; label: string } | null>(null);
+  const [elapsed, setElapsed] = useState(0);
 
   const abortRef = useRef<AbortController | null>(null);
   const tickRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  // Revoke blob URLs on unmount.
   useEffect(() => {
     return () => {
       if (original?.url.startsWith("blob:")) URL.revokeObjectURL(original.url);
@@ -117,8 +118,11 @@ export default function TryDashboardClient({ initialCount }: Props) {
   function startTick(expectedMs: number) {
     const start = Date.now();
     setProgress(0);
+    setElapsed(0);
     tickRef.current = setInterval(() => {
-      setProgress(Math.min(95, ((Date.now() - start) / expectedMs) * 100));
+      const ms = Date.now() - start;
+      setElapsed(Math.floor(ms / 1000));
+      setProgress(Math.min(95, (ms / expectedMs) * 100));
     }, 200);
   }
 
@@ -128,6 +132,7 @@ export default function TryDashboardClient({ initialCount }: Props) {
       tickRef.current = null;
     }
     setProgress(0);
+    setElapsed(0);
   }
 
   async function handleCleanup() {
@@ -270,80 +275,130 @@ export default function TryDashboardClient({ initialCount }: Props) {
 
   return (
     <>
-      <div className="flex flex-1 min-h-0 flex-col overflow-hidden lg:flex-row">
-        {/* ── Photo section ─────────────────────────────────────────────── */}
-        <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden lg:basis-[60%]">
-          {/* Top status bar (mirrors dashboard's project bar) */}
+      <div className="flex flex-1 min-h-0 flex-col overflow-hidden bg-background lg:flex-row">
+
+        {/* ── Image panel ─────────────────────────────────────────────────── */}
+        <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden lg:basis-[65%]">
+
+          {/* Top bar — replaces the dashboard's project bar */}
           <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 lg:px-5">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">
               Free preview
             </p>
-            <div className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-              <span className={cn("size-1.5 rounded-full", capReached ? "bg-destructive" : "bg-brand")} aria-hidden />
-              {capReached
-                ? "0 / 3 left"
-                : `${remaining} / ${MAX_TRIES} left`}
+            <div className="flex flex-1 items-center justify-center min-w-0">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                <span
+                  className={cn(
+                    "size-1.5 rounded-full",
+                    capReached ? "bg-destructive" : "bg-brand",
+                  )}
+                  aria-hidden
+                />
+                {capReached ? "0 / 3 left" : `${remaining} / ${MAX_TRIES} left`}
+              </span>
             </div>
-            {original && (
+            {original ? (
               <button
                 type="button"
                 onClick={handleNewPhoto}
                 disabled={isBusy}
-                className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-50"
+                className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-50"
               >
-                <ImageIcon className="size-3" aria-hidden />
+                <ImageIcon className="size-3.5" aria-hidden />
                 New photo
               </button>
+            ) : (
+              <span className="inline-flex w-[80px]" aria-hidden />
             )}
           </div>
 
-          {/* Main viewer / picker — fills remaining height like dashboard */}
+          {/* Main viewer */}
           <div className="relative min-h-0 flex-1 p-3 lg:p-4">
             {original ? (
               <HouseViewer
                 originalUrl={original.url}
                 generatedUrl={generatedUrl}
-                className="h-full"
                 onClickBefore={() =>
                   setOverlay({ url: original.url, label: generatedUrl ? "Before" : "Photo" })
                 }
                 onClickAfter={
-                  generatedUrl
-                    ? () => setOverlay({ url: generatedUrl, label: "After" })
-                    : undefined
+                  generatedUrl ? () => setOverlay({ url: generatedUrl, label: "After" }) : undefined
                 }
               />
             ) : (
-              <TryPhotoSourcePanel
-                onFile={handleFile}
-                onPicked={handlePicked}
-                className="h-full"
-              />
+              <TryPhotoSourcePanel onFile={handleFile} onPicked={handlePicked} />
             )}
 
+            {/* Generating / cleanup overlay — mirrors dashboard's pattern */}
             {isBusy && (
-              <div className="absolute inset-3 z-10 flex flex-col items-center justify-center gap-3 rounded-2xl bg-background/85 p-4 text-center backdrop-blur-sm lg:inset-4">
+              <div className="absolute inset-3 z-10 flex flex-col items-center justify-center gap-4 rounded-2xl bg-background/85 backdrop-blur-sm lg:inset-4">
                 <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
-                <p className="text-sm font-semibold">
-                  {isCleaning ? "Cleaning up the photo…" : "Generating…"}
-                </p>
-                <div className="h-1 w-48 max-w-[80%] overflow-hidden rounded-full bg-muted">
+                <div className="flex flex-col items-center gap-1 text-center">
+                  <p className="text-sm font-semibold">
+                    {isCleaning ? "Cleaning up" : "Generating"}…{" "}
+                    <span className="tabular-nums text-muted-foreground">{elapsed}s</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Usually ready in 20–30 seconds.
+                  </p>
+                </div>
+                <div className="h-1 w-48 overflow-hidden rounded-full bg-muted">
                   <div
                     className="h-full bg-brand transition-[width] duration-300 ease-out"
                     style={{ width: `${progress}%` }}
                   />
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  Usually 15–30 seconds.
-                </p>
               </div>
             )}
           </div>
+
+          {/* Desktop action bar — Cleanup + Different photo. Share/Download omitted. */}
+          {original && (
+            <div className="hidden shrink-0 flex-wrap items-center gap-2 border-t border-border px-4 py-2 md:flex lg:px-5">
+              <div className="ml-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCleanup}
+                  disabled={!canCleanup}
+                  aria-label="Cleanup photo — remove trees and upscale"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-brand-foreground shadow-sm transition hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Wand2 className="size-4" aria-hidden />
+                  Cleanup
+                </button>
+                <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 px-2 text-sm text-muted-foreground hover:text-foreground">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    className="sr-only"
+                    disabled={isBusy}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleFile(f);
+                      e.target.value = "";
+                    }}
+                  />
+                  <RefreshCcw className="size-4" aria-hidden />
+                  Different photo
+                </label>
+              </div>
+            </div>
+          )}
+
+          {original && generatedUrl && (
+            <p className="hidden shrink-0 pb-1 text-center text-xs text-muted-foreground md:block">
+              Visualization only. Actual results may vary.
+            </p>
+          )}
         </section>
 
-        {/* ── Configurator aside (mirrors dashboard) ────────────────────── */}
-        <aside className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border bg-card lg:min-w-0 lg:basis-[40%] lg:border-l lg:border-t-0">
-          {/* Desktop-only title row (matches dashboard's hidden lg:flex header) */}
+        {/* ── Configurator aside ──────────────────────────────────────────── */}
+        <aside
+          className={cn(
+            "min-h-0 flex-1 flex-col overflow-hidden border-t border-border bg-card lg:min-w-0 lg:basis-[35%] lg:border-l lg:border-t-0",
+            original ? "flex" : "hidden lg:flex",
+          )}
+        >
           <div className="hidden shrink-0 flex-col gap-1 border-b border-border lg:flex lg:px-6 lg:py-5">
             <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
               Customize
@@ -353,9 +408,8 @@ export default function TryDashboardClient({ initialCount }: Props) {
             </h2>
           </div>
 
-          {/* Scrollable configurator content */}
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3 lg:px-6 lg:pt-5">
-            <TryDashboardConfigurator
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-2 lg:min-w-0 lg:px-6 lg:pt-5">
+            <DashboardConfigurator
               selectedCategory={selectedCategory}
               onCategoryChange={(id) => {
                 setSelectedCategory(id);
@@ -363,25 +417,33 @@ export default function TryDashboardClient({ initialCount }: Props) {
               }}
               selectedOption={selectedOption}
               onOptionChange={setSelectedOption}
+              hiddenCategoryIds={[]}
+              hiddenOptionKeys={[]}
+              customOptions={[]}
+              customCategories={[]}
+              freeformSlot={<TryLockedFreeformPanel />}
             />
+
+            {/* Upsell line — what's not on the free preview */}
+            <div className="mt-4 rounded-xl border border-dashed border-border bg-muted/20 p-3 text-xs text-muted-foreground">
+              Custom material library and custom categories are part of the paid
+              plan.{" "}
+              <Link
+                href="/contact"
+                className="font-medium text-brand underline-offset-4 hover:underline"
+              >
+                Get set up →
+              </Link>
+            </div>
           </div>
 
-          {/* Sticky action bar at the bottom of the aside */}
-          <div className="flex shrink-0 flex-col gap-1.5 border-t border-border bg-card px-4 py-2 lg:gap-2 lg:px-6 lg:py-4">
+          <div className="flex shrink-0 flex-col gap-1.5 border-t border-border bg-card px-4 py-1.5 lg:gap-2 lg:px-6 lg:py-4">
             {error && (
-              <p className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
+              <p
+                className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                role="alert"
+              >
                 {error}
-                {capReached && (
-                  <>
-                    {" "}
-                    <Link
-                      href="/contact"
-                      className="font-medium underline-offset-2 hover:underline"
-                    >
-                      Get set up →
-                    </Link>
-                  </>
-                )}
               </p>
             )}
 
@@ -394,51 +456,47 @@ export default function TryDashboardClient({ initialCount }: Props) {
                 <ArrowRight className="size-5" aria-hidden />
               </Link>
             ) : (
-              <div className="flex flex-col gap-2">
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={handleCleanup}
-                    disabled={!canCleanup}
-                    className={cn(
-                      "inline-flex items-center justify-center gap-1.5 rounded-xl border border-border bg-card px-4 py-3 text-sm font-semibold transition",
-                      "hover:bg-muted",
-                      "disabled:cursor-not-allowed disabled:opacity-40",
-                    )}
-                    title="Remove trees, neighbors, and clutter"
-                  >
-                    {isCleaning ? (
-                      <Loader2 className="size-4 animate-spin" aria-hidden />
-                    ) : (
-                      <Wand2 className="size-4" aria-hidden />
-                    )}
-                    Cleanup
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleGenerate}
-                    disabled={!canGenerate}
-                    className={cn(
-                      "inline-flex items-center justify-center gap-1.5 rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-brand-foreground transition",
-                      "hover:opacity-90",
-                      "disabled:cursor-not-allowed disabled:opacity-40",
-                    )}
-                  >
-                    {isGenerating ? (
-                      <Loader2 className="size-4 animate-spin" aria-hidden />
-                    ) : (
-                      <Sparkles className="size-4" aria-hidden />
-                    )}
-                    Generate
-                  </button>
-                </div>
-                <p className="text-center text-[11px] text-muted-foreground">
-                  No account needed ·{" "}
-                  <Link href="/contact" className="underline-offset-2 hover:underline">
-                    Get set up
-                  </Link>{" "}
-                  for unlimited
-                </p>
+              <GenerateButton
+                onClick={handleGenerate}
+                disabled={!canGenerate}
+                isGenerating={isGenerating}
+                className="py-2 text-sm lg:py-3 lg:text-base"
+              />
+            )}
+
+            {!original && (
+              <p className="text-center text-xs text-muted-foreground">
+                Upload a photo to begin.
+              </p>
+            )}
+
+            {/* Mobile action strip — Cleanup only */}
+            {original && !capReached && (
+              <div className="flex flex-wrap items-center gap-1.5 md:hidden">
+                <button
+                  type="button"
+                  onClick={handleCleanup}
+                  disabled={!canCleanup}
+                  className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <Wand2 className="size-3.5" aria-hidden />
+                  Cleanup
+                </button>
+                <label className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png"
+                    className="sr-only"
+                    disabled={isBusy}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0];
+                      if (f) handleFile(f);
+                      e.target.value = "";
+                    }}
+                  />
+                  <RefreshCcw className="size-3.5" aria-hidden />
+                  Different photo
+                </label>
               </div>
             )}
           </div>
