@@ -1,19 +1,18 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { generateEdit } from "@/lib/gemini";
-import { getOption, type CategoryId } from "@/lib/categories";
+import { CATEGORIES, getOption, type CategoryId } from "@/lib/categories";
 
 export const runtime = "nodejs";
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const ALLOWED_MIMES = new Set(["image/jpeg", "image/png"]);
-const ALLOWED_CATEGORIES = new Set<string>(["roof", "driveway"]);
-const MAX_TRIES = 2;
+const ALLOWED_CATEGORIES = new Set<string>(CATEGORIES.map((c) => c.id));
+const MAX_TRIES = 3;
 const COOKIE_NAME = "vb_try_count";
 
 export async function POST(req: Request) {
-  // ── Cookie rate limit ──────────────────────────────────────────────────────
   const cookieStore = await cookies();
   const countRaw = cookieStore.get(COOKIE_NAME)?.value ?? "0";
   const count = Math.max(0, parseInt(countRaw, 10) || 0);
@@ -22,7 +21,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "limit_reached" }, { status: 429 });
   }
 
-  // ── Parse form ─────────────────────────────────────────────────────────────
   let form: FormData;
   try {
     form = await req.formData();
@@ -51,10 +49,12 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Image must be under 10 MB" }, { status: 400 });
   }
 
-  // ── Call Gemini ────────────────────────────────────────────────────────────
+  const geminiSignal = AbortSignal.any([req.signal, AbortSignal.timeout(110_000)]);
+
   let result;
   try {
     result = await generateEdit({
+      signal: geminiSignal,
       userImageBuffer: Buffer.from(await file.arrayBuffer()),
       mimeType: file.type,
       categoryId: categoryId as CategoryId,
@@ -63,15 +63,42 @@ export async function POST(req: Request) {
   } catch (err) {
     const msg = err instanceof Error ? err.message : "Generation failed";
     console.error("[/api/try] gemini error:", msg);
+    if (req.signal.aborted) {
+      return new Response(null, { status: 499 });
+    }
+    if (err instanceof Error && err.name === "AbortError") {
+      return NextResponse.json(
+        {
+          error: "The image model didn't respond in time. Try again in a moment.",
+          code: "MODEL_TIMEOUT",
+        },
+        { status: 504 },
+      );
+    }
+    if (/\b503\b|UNAVAILABLE|overloaded/i.test(msg)) {
+      return NextResponse.json(
+        {
+          error: "The image model is temporarily overloaded. Try again in a moment.",
+          code: "MODEL_UNAVAILABLE",
+        },
+        { status: 503 },
+      );
+    }
     return NextResponse.json({ error: msg }, { status: 502 });
   }
 
-  // ── Return image + increment cookie ────────────────────────────────────────
-  return new NextResponse(result.imageBuffer.buffer as ArrayBuffer, {
-    status: 200,
-    headers: {
-      "Content-Type": "image/jpeg",
-      "Set-Cookie": `${COOKIE_NAME}=${count + 1}; Max-Age=86400; Path=/; SameSite=Lax`,
+  const dataUrl = `data:${result.mimeType};base64,${result.imageBuffer.toString("base64")}`;
+
+  return NextResponse.json(
+    {
+      outputDataUrl: dataUrl,
+      usedBackupModel: result.usedBackupModel === true,
     },
-  });
+    {
+      status: 200,
+      headers: {
+        "Set-Cookie": `${COOKIE_NAME}=${count + 1}; Max-Age=86400; Path=/; SameSite=Lax`,
+      },
+    },
+  );
 }
