@@ -271,21 +271,34 @@ export default function TryDashboardClient({ initialCount }: Props) {
   return (
     <>
       <div className="flex flex-1 min-h-0 flex-col overflow-hidden lg:flex-row">
-        {/* ── Left: photo viewer / picker ───────────────────────────────── */}
-        <div className="flex shrink-0 flex-col gap-3 p-4 lg:min-h-0 lg:flex-1 lg:shrink lg:basis-[60%] lg:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
+        {/* ── Photo section ─────────────────────────────────────────────── */}
+        <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden lg:basis-[60%]">
+          {/* Top status bar (mirrors dashboard's project bar) */}
+          <div className="flex shrink-0 items-center gap-2 border-b border-border px-4 py-2 lg:px-5">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">
               Free preview
             </p>
-            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
+            <div className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
               <span className={cn("size-1.5 rounded-full", capReached ? "bg-destructive" : "bg-brand")} aria-hidden />
               {capReached
-                ? "0 / 3 free tries left"
-                : `${remaining} / ${MAX_TRIES} free tries left`}
+                ? "0 / 3 left"
+                : `${remaining} / ${MAX_TRIES} left`}
             </div>
+            {original && (
+              <button
+                type="button"
+                onClick={handleNewPhoto}
+                disabled={isBusy}
+                className="inline-flex shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-50"
+              >
+                <ImageIcon className="size-3" aria-hidden />
+                New photo
+              </button>
+            )}
           </div>
 
-          <div className="relative aspect-video overflow-hidden rounded-2xl border border-border bg-muted lg:aspect-auto lg:min-h-0 lg:flex-1">
+          {/* Main viewer / picker — fills remaining height like dashboard */}
+          <div className="relative min-h-0 flex-1 p-3 lg:p-4">
             {original ? (
               <HouseViewer
                 originalUrl={original.url}
@@ -304,13 +317,13 @@ export default function TryDashboardClient({ initialCount }: Props) {
               <TryPhotoSourcePanel
                 onFile={handleFile}
                 onPicked={handlePicked}
-                className="h-full p-4 sm:p-6"
+                className="h-full"
               />
             )}
 
             {isBusy && (
-              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-background/85 p-4 text-center backdrop-blur-sm">
-                <Loader2 className="size-8 animate-spin text-brand" aria-hidden />
+              <div className="absolute inset-3 z-10 flex flex-col items-center justify-center gap-3 rounded-2xl bg-background/85 p-4 text-center backdrop-blur-sm lg:inset-4">
+                <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
                 <p className="text-sm font-semibold">
                   {isCleaning ? "Cleaning up the photo…" : "Generating…"}
                 </p>
@@ -326,37 +339,22 @@ export default function TryDashboardClient({ initialCount }: Props) {
               </div>
             )}
           </div>
+        </section>
 
-          {original && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={handleNewPhoto}
-                disabled={isBusy}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-muted hover:text-foreground disabled:opacity-50"
-              >
-                <ImageIcon className="size-3.5" aria-hidden />
-                New photo
-              </button>
-              <span className="text-xs text-muted-foreground">
-                Cleanup &amp; generations both count toward your 3 free tries
-              </span>
-            </div>
-          )}
-        </div>
+        {/* ── Configurator aside (mirrors dashboard) ────────────────────── */}
+        <aside className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border bg-card lg:min-w-0 lg:basis-[40%] lg:border-l lg:border-t-0">
+          {/* Desktop-only title row (matches dashboard's hidden lg:flex header) */}
+          <div className="hidden shrink-0 flex-col gap-1 border-b border-border lg:flex lg:px-6 lg:py-5">
+            <p className="text-xs font-medium uppercase tracking-[0.18em] text-muted-foreground">
+              Customize
+            </p>
+            <h2 className="text-lg font-semibold tracking-tight">
+              Pick a category, then a material
+            </h2>
+          </div>
 
-        {/* ── Right: configurator + action bar ──────────────────────────── */}
-        <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border lg:basis-[40%] lg:border-l lg:border-t-0">
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-6">
-            <div className="mb-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-brand">
-                Customize
-              </p>
-              <h2 className="mt-0.5 text-lg font-semibold tracking-tight">
-                Pick a category, then a material
-              </h2>
-            </div>
-
+          {/* Scrollable configurator content */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-3 lg:px-6 lg:pt-5">
             <TryDashboardConfigurator
               selectedCategory={selectedCategory}
               onCategoryChange={(id) => {
@@ -368,7 +366,8 @@ export default function TryDashboardClient({ initialCount }: Props) {
             />
           </div>
 
-          <div className="shrink-0 border-t border-border bg-background/95 p-4 backdrop-blur lg:p-5">
+          {/* Sticky action bar at the bottom of the aside */}
+          <div className="flex shrink-0 flex-col gap-1.5 border-t border-border bg-card px-4 py-2 lg:gap-2 lg:px-6 lg:py-4">
             {error && (
               <p className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
                 {error}
@@ -443,7 +442,7 @@ export default function TryDashboardClient({ initialCount }: Props) {
               </div>
             )}
           </div>
-        </div>
+        </aside>
       </div>
 
       {/* Fullscreen overlay */}
