@@ -1,6 +1,30 @@
 # VisualBuild — Test Plan
 
-> A living checklist of test cases across the whole product. This document is **not** automated — it is a structured list of things to manually verify (or hand to an automation pass later). Each entry has an ID, expected result, and a blank `Actual:` field for you to fill in as you run them.
+> A living checklist of test cases across the whole product. **Some of these are now automated** — see `tests/` and `tests/README.md`. The cases that aren't (and a description of *why* each one stays manual) are spelled out in the new [§ 33 Tests Claude/Playwright cannot automate](#33-tests-claudeplaywright-cannot-automate) section near the bottom.
+>
+> Each entry below still has an ID, expected result, and a blank `Actual:` field. Cross-reference with the spec files:
+>
+> | TESTING.md section | Spec file |
+> |---|---|
+> | AUTH, MID | `tests/e2e/auth.spec.ts` |
+> | DASH, PROJ | `tests/e2e/dashboard.spec.ts` |
+> | UP | `tests/e2e/upload.spec.ts` |
+> | ADDR, SV | `tests/e2e/address.spec.ts` |
+> | CFG, VIS | `tests/e2e/configurator.spec.ts` |
+> | PROMPT | `tests/e2e/custom-prompt.spec.ts` |
+> | COPT, CCAT | `tests/e2e/customs.spec.ts` |
+> | GEN, HIST | `tests/e2e/generation.spec.ts` |
+> | CLEAN | `tests/e2e/cleanup.spec.ts` |
+> | SHARE, PUB | `tests/e2e/share.spec.ts` |
+> | PDF, IMG | `tests/e2e/download.spec.ts` |
+> | USE | `tests/e2e/usage.spec.ts` |
+> | ADM | `tests/e2e/admin.spec.ts` |
+> | MKT | `tests/e2e/marketing.spec.ts` |
+> | MOB | `tests/e2e/mobile.spec.ts` |
+> | SEC | `tests/e2e/security.spec.ts` |
+> | A11Y | `tests/e2e/a11y.spec.ts` |
+> | PERF | `tests/e2e/perf.spec.ts` |
+> | API-*, RLS (TEN-*), Storage (STO-*) | `tests/api/*.spec.ts` |
 >
 > Legend:
 > - **[M]** = Manual only. Requires UI/browser/device/account.
@@ -49,6 +73,7 @@
 30. [Accessibility](#30-accessibility)
 31. [Cross-cutting edge cases](#31-cross-cutting-edge-cases)
 32. [What you MUST test yourself (devices, accounts, payments)](#32-what-you-must-test-yourself)
+33. [Tests Claude/Playwright cannot automate](#33-tests-claudeplaywright-cannot-automate)
 
 ---
 
@@ -682,6 +707,68 @@ These can't be sensibly automated — they require real devices, real accounts, 
 - **End-to-end as a brand-new business user**: sign in with a freshly-created Supabase user that has no projects, no customs, no shares. Document any first-run surprises.
 - **End-to-end as a long-time business user**: import a business that has 100+ projects, 50+ custom options, 20+ custom categories. Look for performance and overflow issues.
 - **Cancel mid-flow**: at every modal, click backdrop / Escape / X / browser back. Note any state that gets stuck.
+
+---
+
+## 33. Tests Claude/Playwright cannot automate
+
+The Playwright + Vitest suite in `tests/` covers a large slice of the catalog above. The list below is the **hard floor of what stays manual** — these are tests that genuinely cannot run from the test suite, no matter how much effort you throw at it. Run them yourself before any meaningful release.
+
+### Real hardware
+- **MOB-013/14/15/17/18/19/20** — pinch-zoom, landscape orientation, real PWA add-to-home-screen, app-switch state retention, real pull-to-refresh interaction, hover-vs-tap affordance audits, and form-input behavior under the real iOS/Android software keyboard. Playwright's mobile *emulation* does not catch software-keyboard layout shifts, real touch latency, or platform-specific share-sheet quirks.
+- **IMG-004/005/006/007** + **PDF-012** — image and PDF download paths on real iOS Safari and real Android Chrome. The mobile-specific `window.open` / Web Share API behavior must be tested on physical devices; emulators lie.
+- **AUTH-014** — sign-out broadcast across tabs is best verified by hand in a real browser session.
+- **BR-001..012** (entire browser-compatibility section) — emulating doesn't catch real Safari prefetch bugs, Firefox PDF rendering quirks, Brave shields-up interception, Samsung Internet Web Share API peculiarities, or older Chrome rendering deltas.
+
+### Subjective / visual quality
+- **GEN-008** — "plausible visual edit." No assertion catches an ugly generation.
+- **GEN-022/023/024/025/026/027** — visual regression checks for prompt-scope rules (driveway grass preserved, neighbor houses untouched, etc.). Each one needs a human to look at the output.
+- **PROMPT-007/012/013/014** — prompt-injection resistance, safety-trigger behavior, and visual regressions tied to the custom-prompt path.
+- **PDF-002/004/005/006/007/008/009/010/014** — every PDF visual check (header, brand strip, title, before/after framing, business name formatting in Acrobat/Preview).
+- **PUB-002/005/011/012/013/015** — share page visual checks including the slider-drag interaction, emoji/RTL business names, and OG preview rendering in real iMessage / Slack / Outlook.
+- **MKT-005** — "Beyond the basics" feels distinct, not just four identical cards. Subjective.
+- **EDGE-013** — RTL business name rendering in PDF + share page.
+
+### Real third-party state
+- **GEN-009/010/011/012/013/014** — Gemini's actual failure modes (503, timeout, safety block, text-only response, corrupted image). Some can be simulated with a mock; the *real* model's behavior under load drifts and needs spot-checking. **EDGE-006** is the same story.
+- **ADDR-029/030/031** — Google Places `OVER_QUERY_LIMIT`, DNS-level unreachability, and missing-key behaviors. Best verified by toggling actual GCP settings.
+- **SHARE-020** — share URL OG preview as rendered by iMessage / Slack / Outlook. External services; no fixture can mimic them.
+- **MKT-026/027** — same as SHARE-020 but for the marketing OG previews.
+- **STO-006/007/008** — Supabase signed-URL expiry and storage object cleanup-on-delete; needs the real bucket policy.
+
+### Performance / monitoring
+- **PERF-001/002/005/006/007/009/010** — true LCP under Slow 4G on a real device, bundle-size threshold gating, scroll-jank on long lists, and N+1-query audits. Set up Lighthouse CI + Supabase logs separately.
+- **EDGE-009/010/011** — clock-skew, daylight savings, and month-boundary edge cases.
+
+### Account / billing / data lifecycle
+- **AUTH-016** — login flow for a user that exists in `auth.users` but has no `business_users` row. Has to be created manually.
+- **ADM-002/003/004/005/006/007/008** — full admin lifecycle (create business, create employee, adjust cap, soft-delete). Requires careful manual setup against a non-production Supabase.
+- **USE-005/006** — hitting and resetting the monthly cap. You can simulate it by tweaking the DB, but doing it for real is part of the test.
+- **SEC-018** — log content audit. Read your Vercel logs by hand and confirm no image bytes or full prompts are stored.
+- **DASH-009** — expired signed URL re-sign behavior. Has to be reproduced by editing the storage row's URL expiry by hand.
+
+### Things outside the product
+- Real Stripe / billing — **not yet shipped**, but when it ships, every webhook needs real cards.
+- Customer email preview — forward a share link to a real Gmail / iMessage / Outlook account.
+- Real PDF in Acrobat, Preview, Adobe Reader, Foxit + a real A4 paper print.
+- Real Google Cloud Console — confirm Maps key has Places + Geocoding + Street View Static enabled, restricted to your domain.
+- Real Vercel logs 24h after deploy — scan for 5xx spikes.
+- Wording proofread — read every page out loud.
+- Brand-name search — Google "VisualBuild" to ensure no clashes.
+
+### What a "Claude can't" test looks like in the suite
+
+In the spec files, these show up as `test.skip(...)` with a brief reason. Grep the suite for the IDs above to find them, e.g.:
+
+```bash
+grep -nE "(GEN-022|MOB-014|PDF-005)" tests/
+```
+
+You can also list everything currently skipped via:
+
+```bash
+npx playwright test --list | grep -i skip
+```
 
 ---
 
