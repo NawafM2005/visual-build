@@ -61,9 +61,12 @@ export default function SiteNav() {
       </nav>
 
       <div
+        aria-hidden={!open}
         className={cn(
-          "border-t border-border bg-background md:hidden",
-          open ? "block" : "hidden",
+          "absolute inset-x-0 top-full origin-top border-t border-border bg-background shadow-md transition duration-200 ease-out md:hidden",
+          open
+            ? "translate-y-0 opacity-100"
+            : "pointer-events-none -translate-y-1 opacity-0",
         )}
       >
         <div className="flex flex-col gap-1 px-4 py-3">
@@ -72,6 +75,7 @@ export default function SiteNav() {
               key={l.href}
               href={l.href}
               onClick={() => setOpen(false)}
+              tabIndex={open ? 0 : -1}
               className="rounded-lg px-3 py-3 text-sm font-medium hover:bg-muted"
             >
               {l.label}
@@ -80,6 +84,7 @@ export default function SiteNav() {
           <Link
             href="/dashboard"
             onClick={() => setOpen(false)}
+            tabIndex={open ? 0 : -1}
             className="mt-2 inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-brand-foreground transition hover:opacity-90"
           >
             Open dashboard

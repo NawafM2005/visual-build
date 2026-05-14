@@ -23,26 +23,32 @@ function FadingImage({
   className?: string;
   fit?: "cover" | "contain";
 }) {
-  const [loaded, setLoaded] = useState(false);
+  // Track which src we've considered "loaded" so the shimmer/opacity reset
+  // automatically when src changes — and the ref callback below catches
+  // data: / blob: URLs whose load event fires before React can attach onLoad.
+  const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
+  const isLoaded = loadedSrc === src;
 
   return (
     <>
-      {/* Shimmer shown until the image loads */}
-      {!loaded && (
+      {!isLoaded && (
         <div className="absolute inset-0 animate-pulse bg-muted" />
       )}
       <Image
+        ref={(el) => {
+          if (el?.complete && el.naturalWidth > 0) setLoadedSrc(src);
+        }}
         src={src}
         alt={alt}
         fill
         unoptimized
         priority
         sizes="(max-width: 1024px) 100vw, 65vw"
-        onLoad={() => setLoaded(true)}
+        onLoad={() => setLoadedSrc(src)}
         className={cn(
           "transition-opacity duration-300",
           fit === "contain" ? "object-contain" : "object-cover",
-          loaded ? "opacity-100" : "opacity-0",
+          isLoaded ? "opacity-100" : "opacity-0",
           className,
         )}
       />
