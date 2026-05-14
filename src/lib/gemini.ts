@@ -10,11 +10,72 @@ import {
 } from "./categories";
 import { BUILT_IN_PROMPTS, buildCustomCategoryPrompt, buildFreeformPrompt } from "./prompts";
 
-// Gemini image-editing model. Override via env (e.g. GEMINI_IMAGE_MODEL=
-// gemini-3-pro-image-preview) to swap without a code change. Falls back to the
-// current image-out model on the Gemini API.
-const MODEL =
-  process.env.GEMINI_IMAGE_MODEL || "gemini-3-pro-image-preview";
+// Gemini image-editing models. Both env-overridable, both `.trim()`'d.
+// PRIMARY is what we hit first; BACKUP is used automatically when PRIMARY
+// returns a 503 / UNAVAILABLE / overloaded error. If both fail, the route's
+// existing 503 / MODEL_UNAVAILABLE response takes over.
+const PRIMARY_MODEL =
+  process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3-pro-image-preview";
+const BACKUP_MODEL =
+  process.env.GEMINI_BACKUP_IMAGE_MODEL?.trim() || "gemini-3.1-flash-image-preview";
+
+type GenContents = Parameters<GoogleGenAI["models"]["generateContent"]>[0]["contents"];
+
+type FallbackOutput = {
+  image: { data: string; mimeType: string };
+  usedBackupModel: boolean;
+  modelUsed: string;
+};
+
+// Capacity errors we can safely retry against the backup. NOT used for safety
+// blocks (no-image responses) — those are content/policy, not capacity, and
+// retrying just burns quota for the same answer.
+const CAPACITY_ERR_RE = /\b503\b|UNAVAILABLE|overloaded/i;
+
+async function generateContentWithFallback(
+  ai: GoogleGenAI,
+  args: { contents: GenContents; signal?: AbortSignal },
+  logTag: string,
+): Promise<FallbackOutput> {
+  const baseConfig = args.signal ? { config: { abortSignal: args.signal } } : {};
+
+  async function runOnce(model: string): Promise<{ data: string; mimeType: string }> {
+    const response = await ai.models.generateContent({
+      model,
+      contents: args.contents,
+      ...baseConfig,
+    });
+    const parts = response.candidates?.[0]?.content?.parts ?? [];
+    for (const p of parts) {
+      const data = p.inlineData?.data;
+      if (data) return { data, mimeType: p.inlineData?.mimeType ?? "image/png" };
+    }
+    const finishReason = response.candidates?.[0]?.finishReason;
+    const textOnly = parts.map((p) => p.text).filter(Boolean).join(" ").trim();
+    throw new Error(
+      `Gemini returned no image (finishReason=${finishReason ?? "unknown"})${
+        textOnly ? `: ${textOnly}` : ""
+      }`,
+    );
+  }
+
+  try {
+    const image = await runOnce(PRIMARY_MODEL);
+    return { image, usedBackupModel: false, modelUsed: PRIMARY_MODEL };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const isCapacityErr = CAPACITY_ERR_RE.test(msg);
+    const canFallback = isCapacityErr && BACKUP_MODEL !== PRIMARY_MODEL;
+    if (!canFallback) throw err;
+    console.log(
+      `[gemini] primary 503 → backup ${BACKUP_MODEL} (${logTag})`,
+    );
+    // Single retry — if backup also fails, rethrow that error so the route's
+    // 503/504 catch handles it as today.
+    const image = await runOnce(BACKUP_MODEL);
+    return { image, usedBackupModel: true, modelUsed: BACKUP_MODEL };
+  }
+}
 
 export type GenerateEditInput = {
   // Optional abort signal — when it fires (route deadline or client disconnect),
@@ -48,6 +109,9 @@ export type GenerateEditInput = {
 export type GenerateEditOutput = {
   imageBuffer: Buffer;
   mimeType: string;
+  // True when the primary model 503'd and we silently retried on the backup.
+  // Caller can surface this in the UI so users understand the quality dip.
+  usedBackupModel?: boolean;
 };
 
 function refMimeFromPath(path: string): string {
@@ -160,36 +224,20 @@ export async function generateEdit(
     });
   }
 
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: [{ role: "user", parts }],
-    ...(input.signal ? { config: { abortSignal: input.signal } } : {}),
-  });
+  const { image, usedBackupModel } = await generateContentWithFallback(
+    ai,
+    {
+      contents: [{ role: "user", parts }],
+      signal: input.signal,
+    },
+    logTag,
+  );
 
-  const responseParts = response.candidates?.[0]?.content?.parts ?? [];
-  let rawImage: { data: string; mimeType: string } | null = null;
-  for (const p of responseParts) {
-    const data = p.inlineData?.data;
-    if (data) {
-      rawImage = {
-        data,
-        mimeType: p.inlineData?.mimeType ?? "image/png",
-      };
-      break;
-    }
-  }
-
-  if (!rawImage) {
-    const finishReason = response.candidates?.[0]?.finishReason;
-    const textOnly = responseParts.map((p) => p.text).filter(Boolean).join(" ").trim();
-    throw new Error(
-      `Gemini returned no image (finishReason=${finishReason ?? "unknown"})${
-        textOnly ? `: ${textOnly}` : ""
-      }`,
-    );
-  }
-
-  return { imageBuffer: Buffer.from(rawImage.data, "base64"), mimeType: rawImage.mimeType };
+  return {
+    imageBuffer: Buffer.from(image.data, "base64"),
+    mimeType: image.mimeType,
+    usedBackupModel,
+  };
 }
 
 const CLEANUP_PROMPT = `Treat the attached image as a low-quality reference photo. Your job is to FULLY REPAINT the same scene as a brand-new, professionally-shot high-resolution photograph of the primary house — not a touch-up, not a filter, a complete re-render. Render every pixel from scratch at the full canvas resolution you are given.
@@ -268,47 +316,31 @@ export async function cleanupHousePhoto(
 
   const ai = new GoogleGenAI({ apiKey });
 
-  const response = await ai.models.generateContent({
-    model: MODEL,
-    contents: [
-      {
-        role: "user",
-        parts: [
-          { text: CLEANUP_PROMPT },
-          {
-            inlineData: {
-              mimeType: upscaledMime,
-              data: upscaledBuffer.toString("base64"),
+  const { image, usedBackupModel } = await generateContentWithFallback(
+    ai,
+    {
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: CLEANUP_PROMPT },
+            {
+              inlineData: {
+                mimeType: upscaledMime,
+                data: upscaledBuffer.toString("base64"),
+              },
             },
-          },
-        ],
-      },
-    ],
-    ...(signal ? { config: { abortSignal: signal } } : {}),
-  });
+          ],
+        },
+      ],
+      signal,
+    },
+    "cleanup",
+  );
 
-  const responseParts = response.candidates?.[0]?.content?.parts ?? [];
-  let rawImage: { data: string; mimeType: string } | null = null;
-  for (const p of responseParts) {
-    const data = p.inlineData?.data;
-    if (data) {
-      rawImage = {
-        data,
-        mimeType: p.inlineData?.mimeType ?? "image/png",
-      };
-      break;
-    }
-  }
-
-  if (!rawImage) {
-    const finishReason = response.candidates?.[0]?.finishReason;
-    const textOnly = responseParts.map((p) => p.text).filter(Boolean).join(" ").trim();
-    throw new Error(
-      `Gemini returned no image (finishReason=${finishReason ?? "unknown"})${
-        textOnly ? `: ${textOnly}` : ""
-      }`,
-    );
-  }
-
-  return { imageBuffer: Buffer.from(rawImage.data, "base64"), mimeType: rawImage.mimeType };
+  return {
+    imageBuffer: Buffer.from(image.data, "base64"),
+    mimeType: image.mimeType,
+    usedBackupModel,
+  };
 }

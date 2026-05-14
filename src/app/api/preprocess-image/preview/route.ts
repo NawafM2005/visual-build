@@ -158,8 +158,10 @@ export async function POST(req: Request) {
   const geminiSignal = AbortSignal.any([req.signal, AbortSignal.timeout(110_000)]);
 
   let cleanedJpeg: Buffer;
+  let usedBackupModel = false;
   try {
     const result = await cleanupHousePhoto(inputBuffer, "image/jpeg", geminiSignal);
+    usedBackupModel = result.usedBackupModel === true;
     cleanedJpeg =
       result.mimeType === "image/jpeg"
         ? result.imageBuffer
@@ -205,5 +207,6 @@ export async function POST(req: Request) {
   return NextResponse.json({
     cleanedDataUrl: `data:image/jpeg;base64,${cleanedJpeg.toString("base64")}`,
     beforeUrl,
+    usedBackupModel,
   });
 }

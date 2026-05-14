@@ -13,10 +13,11 @@ export type FaqItem = {
 
 export const PLAN: Plan = {
   name: "Business",
-  monthly: 149,
+  monthly: 199,
   generations: 150,
   features: [
     "150 generations / month — shared across your whole team",
+    "Direct founder support — request features, report bugs, get answers any time",
     "All 5 built-in categories + Custom Prompt for anything else",
     "Find by Address — Street View pulls a photo when you don't have one",
     "AI Photo Cleanup auto-fixes messy photos before generating",

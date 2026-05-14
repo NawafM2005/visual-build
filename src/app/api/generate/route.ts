@@ -517,5 +517,6 @@ export async function POST(req: Request) {
     isNewProject,
     originalUrl: origUrlData?.signedUrl ?? "",
     outputUrl: outUrlData?.signedUrl ?? "",
+    usedBackupModel: result.usedBackupModel === true,
   });
 }

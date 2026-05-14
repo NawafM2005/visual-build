@@ -597,6 +597,10 @@ export default function HomePage() {
           <p className="mx-auto mt-4 max-w-xl text-base text-background/70 sm:text-lg">
             We&apos;ll have your whole team set up the same day you reach out.
           </p>
+          <p className="mx-auto mt-3 inline-flex items-center gap-2 rounded-full border border-background/20 bg-background/5 px-3.5 py-1.5 text-xs font-medium text-background/90 sm:text-sm">
+            <span className="size-1.5 rounded-full bg-brand" aria-hidden />
+            Direct founder support · feature requests welcome
+          </p>
           <div className="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row">
             <Link
               href="/try"

@@ -290,6 +290,7 @@ export default function AddressLookup({ onCleaned, className }: Props) {
             projectName: string;
             originalUrl: string;
             isNewProject: boolean;
+            usedBackupModel?: boolean;
           }
         | { error: string; code?: string };
       if (!res.ok || "error" in json) {
@@ -301,6 +302,12 @@ export default function AddressLookup({ onCleaned, className }: Props) {
             ? "Cleanup is taking too long. Try again in a moment."
             : ("error" in json && json.error) || "Cleanup failed";
         throw new Error(msg);
+      }
+      if (json.usedBackupModel) {
+        toast.info(
+          "Used backup model for cleanup — Pro is busy right now. Quality may be slightly lower.",
+          { duration: 8000 },
+        );
       }
       onCleaned({
         projectId: json.projectId,

@@ -81,6 +81,7 @@ type ApiResponse = {
   isNewProject: boolean;
   originalUrl: string;
   outputUrl: string;
+  usedBackupModel?: boolean;
 };
 
 type ShareState = { generationId: string; shareId: string };
@@ -406,10 +407,17 @@ export default function DashboardClient({
       const data = (await res.json()) as {
         cleanedDataUrl: string;
         beforeUrl: string | null;
+        usedBackupModel?: boolean;
       };
       setCleanedDataUrl(data.cleanedDataUrl);
       if (data.beforeUrl) setCleanupBeforeUrl(data.beforeUrl);
       setCleanupPhase("preview");
+      if (data.usedBackupModel) {
+        toast.info(
+          "Used backup model for cleanup — Pro is busy right now. Quality may be slightly lower.",
+          { duration: 8000 },
+        );
+      }
     } catch (err) {
       const msg =
         err instanceof Error && err.name === "AbortError"
@@ -589,6 +597,12 @@ export default function DashboardClient({
       setGenerations((prev) => [newGen, ...prev]);
       setViewingGenerationId(data.generationId);
       toast.success("Generation complete!");
+      if (data.usedBackupModel) {
+        toast.info(
+          "Used backup model — Pro is busy right now. Quality may be slightly lower.",
+          { duration: 8000 },
+        );
+      }
     } catch (err) {
       const msg =
         err instanceof Error && err.name === "AbortError"

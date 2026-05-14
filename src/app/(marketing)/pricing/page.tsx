@@ -5,6 +5,7 @@ import {
   Check,
   LayoutGrid,
   MapPin,
+  MessageCircle,
   Sparkles,
   Wand2,
 } from "lucide-react";
@@ -88,6 +89,41 @@ export default function PricingPage() {
             <p className="mt-4 text-center text-xs text-muted-foreground">
               No self-serve sign-up — we set you up personally, same day.
             </p>
+          </div>
+        </div>
+      </section>
+
+      {/* ── FOUNDER SUPPORT CALLOUT ──────────────────────────────────────── */}
+      <section className="px-4 pb-12 lg:px-8 lg:pb-16">
+        <div className="mx-auto max-w-3xl">
+          <div className="relative overflow-hidden rounded-2xl bg-brand p-6 text-brand-foreground shadow-sm sm:p-8">
+            <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:gap-6">
+              <div className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-brand-foreground/15 ring-1 ring-brand-foreground/25">
+                <MessageCircle className="size-6" aria-hidden />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand-foreground/80">
+                  Direct founder support
+                </p>
+                <h2 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">
+                  Got an idea? We&rsquo;ll build it.
+                </h2>
+                <p className="mt-2 text-sm leading-relaxed text-brand-foreground/90 sm:text-base">
+                  You have a direct line to the founder — any hour, any day.
+                  Need a feature we don&rsquo;t ship yet? A new category? A custom
+                  workflow for how your crew quotes? Tell us. If it helps you
+                  close more deals, we&rsquo;ll build it. No tickets, no tiers,
+                  no upsell.
+                </p>
+              </div>
+              <Link
+                href="/contact"
+                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-foreground px-4 py-2.5 text-sm font-semibold text-brand transition hover:opacity-90"
+              >
+                Get in touch
+                <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            </div>
           </div>
         </div>
       </section>
