@@ -270,9 +270,9 @@ export default function TryDashboardClient({ initialCount }: Props) {
 
   return (
     <>
-      <div className="flex flex-col lg:min-h-0 lg:flex-1 lg:flex-row">
+      <div className="flex flex-1 min-h-0 flex-col overflow-hidden lg:flex-row">
         {/* ── Left: photo viewer / picker ───────────────────────────────── */}
-        <div className="flex flex-col gap-3 p-4 lg:min-h-0 lg:flex-1 lg:basis-[60%] lg:p-6">
+        <div className="flex shrink-0 flex-col gap-3 p-4 lg:min-h-0 lg:flex-1 lg:shrink lg:basis-[60%] lg:p-6">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">
               Free preview
@@ -346,8 +346,8 @@ export default function TryDashboardClient({ initialCount }: Props) {
         </div>
 
         {/* ── Right: configurator + action bar ──────────────────────────── */}
-        <div className="flex flex-col border-t border-border lg:min-h-0 lg:basis-[40%] lg:border-l lg:border-t-0">
-          <div className="p-4 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:p-6">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border lg:basis-[40%] lg:border-l lg:border-t-0">
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 lg:p-6">
             <div className="mb-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-brand">
                 Customize
@@ -368,7 +368,7 @@ export default function TryDashboardClient({ initialCount }: Props) {
             />
           </div>
 
-          <div className="sticky bottom-0 shrink-0 border-t border-border bg-background/95 p-4 backdrop-blur lg:static lg:p-5">
+          <div className="shrink-0 border-t border-border bg-background/95 p-4 backdrop-blur lg:p-5">
             {error && (
               <p className="mb-3 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
                 {error}

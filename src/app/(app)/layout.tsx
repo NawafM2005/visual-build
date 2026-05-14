@@ -38,8 +38,9 @@ export default async function AppLayout({
   return (
     <div className="flex h-dvh flex-col">
       <AppNav businessName={user.businessName} userEmail={user.email} userName={user.name} />
-      {/* pb-14 on mobile reserves space for the fixed bottom tab bar */}
-      <div className="flex flex-1 flex-col min-h-0 pb-14 md:pb-0">
+      {/* pb-14 on mobile reserves space for the fixed bottom tab bar.
+          overflow-hidden locks page-level scrolling so panels scroll internally. */}
+      <div className="flex flex-1 flex-col min-h-0 overflow-hidden pb-14 md:pb-0">
         {children}
       </div>
     </div>

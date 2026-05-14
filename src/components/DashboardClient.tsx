@@ -979,7 +979,7 @@ export default function DashboardClient({
 
   // ── Render ─────────────────────────────────────────────────────────────
   return (
-    <div className="flex flex-1 min-h-0 flex-col bg-background lg:flex-row">
+    <div className="flex flex-1 min-h-0 flex-col overflow-hidden bg-background lg:flex-row">
 
       {/* ── Image panel ─────────────────────────────────────────────────── */}
       <section className="relative flex min-h-0 flex-1 flex-col overflow-hidden lg:basis-[65%]">
@@ -1330,7 +1330,7 @@ export default function DashboardClient({
       {/* ── Configurator panel ───────────────────────────────────────────── */}
       <aside
         className={cn(
-          "shrink-0 flex-col border-t border-border bg-card lg:min-h-0 lg:min-w-0 lg:flex-1 lg:basis-[35%] lg:border-l lg:border-t-0",
+          "min-h-0 flex-1 flex-col overflow-hidden border-t border-border bg-card lg:min-w-0 lg:basis-[35%] lg:border-l lg:border-t-0",
           currentOriginalUrl ? "flex" : "hidden lg:flex",
         )}
       >
@@ -1341,7 +1341,7 @@ export default function DashboardClient({
           <h2 className="text-lg font-semibold tracking-tight">Pick a category, then a material</h2>
         </div>
 
-        <div className="flex shrink-0 flex-col px-4 pt-2 lg:min-h-0 lg:min-w-0 lg:flex-1 lg:px-6 lg:pt-5">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pt-2 lg:min-w-0 lg:px-6 lg:pt-5">
           <DashboardConfigurator
             selectedCategory={selectedCategory}
             onCategoryChange={(id) => {
