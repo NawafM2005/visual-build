@@ -17,7 +17,7 @@ import GenerateButton from "@/components/GenerateButton";
 import HouseViewer from "@/components/HouseViewer";
 import TryPhotoSourcePanel from "@/components/TryPhotoSourcePanel";
 import TryLockedFreeformPanel from "@/components/TryLockedFreeformPanel";
-import { cn } from "@/lib/utils";
+import { cn, loadingCopy } from "@/lib/utils";
 
 const ACTION_TIMEOUT_MS = 120_000;
 const EXPECTED_GENERATE_MS = 25_000;
@@ -330,26 +330,27 @@ export default function TryDashboardClient({ initialCount }: Props) {
             )}
 
             {/* Generating / cleanup overlay — mirrors dashboard's pattern */}
-            {isBusy && (
-              <div className="absolute inset-3 z-10 flex flex-col items-center justify-center gap-4 rounded-2xl bg-background/85 backdrop-blur-sm lg:inset-4">
-                <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
-                <div className="flex flex-col items-center gap-1 text-center">
-                  <p className="text-sm font-semibold">
-                    {isCleaning ? "Cleaning up" : "Generating"}…{" "}
-                    <span className="tabular-nums text-muted-foreground">{elapsed}s</span>
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Usually ready in 20–30 seconds.
-                  </p>
+            {isBusy && (() => {
+              const copy = loadingCopy(isCleaning ? "Cleaning up" : "Generating", elapsed);
+              return (
+                <div className="absolute inset-3 z-10 flex flex-col items-center justify-center gap-4 rounded-2xl bg-background/85 backdrop-blur-sm lg:inset-4">
+                  <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
+                  <div className="flex flex-col items-center gap-1 text-center">
+                    <p className="text-sm font-semibold">
+                      {copy.headline}{" "}
+                      <span className="tabular-nums text-muted-foreground">{elapsed}s</span>
+                    </p>
+                    <p className="text-xs text-muted-foreground">{copy.sub}</p>
+                  </div>
+                  <div className="h-1 w-48 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full bg-brand transition-[width] duration-300 ease-out"
+                      style={{ width: `${progress}%` }}
+                    />
+                  </div>
                 </div>
-                <div className="h-1 w-48 overflow-hidden rounded-full bg-muted">
-                  <div
-                    className="h-full bg-brand transition-[width] duration-300 ease-out"
-                    style={{ width: `${progress}%` }}
-                  />
-                </div>
-              </div>
-            )}
+              );
+            })()}
           </div>
 
           {/* Desktop action bar — Cleanup + Different photo. Share/Download omitted. */}

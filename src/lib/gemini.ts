@@ -35,9 +35,10 @@ const CAPACITY_ERR_RE = /\b503\b|UNAVAILABLE|overloaded/i;
 // Per-attempt budget for the primary model. When Pro is overloaded the SDK
 // can hold the connection open well past the user-perceptible threshold; if
 // we let it run to the route's 110s deadline we never get a chance to try
-// the backup. 40s is enough for a healthy Pro response (typical 25-30s) and
-// leaves ~70s of the route budget for the backup call (Flash typical 25-30s).
-const PRIMARY_ATTEMPT_TIMEOUT_MS = 40_000;
+// the backup. 45s gives Pro a fair shot when it's slow-but-eventually-OK
+// (occasionally lands at 40-45s under load) and still leaves ~65s of the
+// route budget for the backup call (Flash typical 25-30s).
+const PRIMARY_ATTEMPT_TIMEOUT_MS = 45_000;
 
 async function generateContentWithFallback(
   ai: GoogleGenAI,

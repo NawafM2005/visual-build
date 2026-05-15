@@ -27,7 +27,7 @@ import GenerateButton from "@/components/GenerateButton";
 import HouseViewer from "@/components/HouseViewer";
 import PhotoSourcePanel from "@/components/PhotoSourcePanel";
 import { CATEGORIES } from "@/lib/categories";
-import { cn } from "@/lib/utils";
+import { cn, loadingCopy } from "@/lib/utils";
 import { buildBeforeAfterPdf } from "@/lib/pdf/before-after";
 
 // Sentinel id used by the generation strip's "Original" pseudo-item.
@@ -1052,24 +1052,27 @@ export default function DashboardClient({
           )}
 
           {/* Generating overlay (cleanup progress lives inside CleanupModal) */}
-          {isGenerating && (
-            <div className="absolute inset-3 z-10 flex flex-col items-center justify-center gap-4 rounded-2xl bg-background/85 backdrop-blur-sm lg:inset-4">
-              <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
-              <div className="flex flex-col items-center gap-1 text-center">
-                <p className="text-sm font-semibold">
-                  Generating…{" "}
-                  <span className="tabular-nums text-muted-foreground">{elapsed}s</span>
-                </p>
-                <p className="text-xs text-muted-foreground">Usually ready in 20–30 seconds.</p>
+          {isGenerating && (() => {
+            const copy = loadingCopy("Generating", elapsed);
+            return (
+              <div className="absolute inset-3 z-10 flex flex-col items-center justify-center gap-4 rounded-2xl bg-background/85 backdrop-blur-sm lg:inset-4">
+                <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
+                <div className="flex flex-col items-center gap-1 text-center">
+                  <p className="text-sm font-semibold">
+                    {copy.headline}{" "}
+                    <span className="tabular-nums text-muted-foreground">{elapsed}s</span>
+                  </p>
+                  <p className="text-xs text-muted-foreground">{copy.sub}</p>
+                </div>
+                <div className="h-1 w-48 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full bg-brand transition-[width] duration-300 ease-out"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
               </div>
-              <div className="h-1 w-48 overflow-hidden rounded-full bg-muted">
-                <div
-                  className="h-full bg-brand transition-[width] duration-300 ease-out"
-                  style={{ width: `${progressPct}%` }}
-                />
-              </div>
-            </div>
-          )}
+            );
+          })()}
 
         </div>
 

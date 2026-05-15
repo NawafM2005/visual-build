@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { Loader2, Sparkles, Wand2, X } from "lucide-react";
+import { loadingCopy } from "@/lib/utils";
 
 export type CleanupPhase = "intro" | "running" | "preview" | "committing";
 
@@ -110,28 +111,29 @@ export default function CleanupModal({
           </>
         )}
 
-        {phase === "running" && (
-          <div className="mt-6 flex flex-col items-center justify-center gap-4 py-8">
-            <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
-            <div className="flex flex-col items-center gap-1 text-center">
-              <p className="text-sm font-semibold">
-                Cleaning up the photo…{" "}
-                <span className="tabular-nums text-muted-foreground">
-                  {elapsed}s
-                </span>
-              </p>
-              <p className="text-xs text-muted-foreground">
-                Removing trees and upscaling. Usually 20–40 seconds.
-              </p>
+        {phase === "running" && (() => {
+          const copy = loadingCopy("Cleaning up", elapsed);
+          return (
+            <div className="mt-6 flex flex-col items-center justify-center gap-4 py-8">
+              <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
+              <div className="flex flex-col items-center gap-1 text-center">
+                <p className="text-sm font-semibold">
+                  {copy.headline}{" "}
+                  <span className="tabular-nums text-muted-foreground">
+                    {elapsed}s
+                  </span>
+                </p>
+                <p className="text-xs text-muted-foreground">{copy.sub}</p>
+              </div>
+              <div className="h-1 w-48 max-w-[80%] overflow-hidden rounded-full bg-muted">
+                <div
+                  className="h-full bg-brand transition-[width] duration-300 ease-out"
+                  style={{ width: `${progressPct}%` }}
+                />
+              </div>
             </div>
-            <div className="h-1 w-48 max-w-[80%] overflow-hidden rounded-full bg-muted">
-              <div
-                className="h-full bg-brand transition-[width] duration-300 ease-out"
-                style={{ width: `${progressPct}%` }}
-              />
-            </div>
-          </div>
-        )}
+          );
+        })()}
 
         {phase === "preview" && (
           <>
