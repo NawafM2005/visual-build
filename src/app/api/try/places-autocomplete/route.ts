@@ -1,9 +1,8 @@
-// Anonymous Places autocomplete proxy for the public /try page. Separate
-// soft-cap cookie so the action budget (vb_try_count) stays untouched by
-// cheap browse-the-map calls.
+// Anonymous Places autocomplete proxy for the public /try page.
+// Unlimited — address browsing doesn't count toward the visitor's
+// 3-action budget (vb_try_count). Only Cleanup and Generate do.
 
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 
 export const runtime = "nodejs";
 export const maxDuration = 10;
@@ -11,8 +10,6 @@ export const maxDuration = 10;
 const MIN_LEN = 3;
 const MAX_LEN = 250;
 const MAX_SESSION_TOKEN_LEN = 100;
-const MAPS_COOKIE = "vb_try_maps_count";
-const MAPS_CAP = 50;
 
 type GooglePrediction = {
   place_id: string;
@@ -21,20 +18,7 @@ type GooglePrediction = {
 };
 type GoogleResponse = { status: string; predictions?: GooglePrediction[] };
 
-function incCookie(current: number, by: number) {
-  return `${MAPS_COOKIE}=${current + by}; Max-Age=86400; Path=/; SameSite=Lax`;
-}
-
 export async function POST(req: Request) {
-  const cookieStore = await cookies();
-  const current = Math.max(0, parseInt(cookieStore.get(MAPS_COOKIE)?.value ?? "0", 10) || 0);
-  if (current >= MAPS_CAP) {
-    return NextResponse.json(
-      { error: "limit_reached", reason: "maps" },
-      { status: 429 },
-    );
-  }
-
   let body: unknown;
   try {
     body = await req.json();
@@ -86,10 +70,9 @@ export async function POST(req: Request) {
   }
 
   const json = (await res.json()) as GoogleResponse;
-  const setCookie = incCookie(current, 1);
 
   if (json.status === "ZERO_RESULTS") {
-    return NextResponse.json({ predictions: [] }, { headers: { "Set-Cookie": setCookie } });
+    return NextResponse.json({ predictions: [] });
   }
   if (json.status === "OVER_QUERY_LIMIT") {
     return NextResponse.json(
@@ -108,5 +91,5 @@ export async function POST(req: Request) {
     secondaryText: p.structured_formatting?.secondary_text ?? "",
   }));
 
-  return NextResponse.json({ predictions }, { headers: { "Set-Cookie": setCookie } });
+  return NextResponse.json({ predictions });
 }

@@ -1,9 +1,8 @@
-// Anonymous Street View proxy for the public /try page. Shares the
-// vb_try_maps_count soft cap with the autocomplete route so a single visitor
-// can't burn the Maps quota by spamming address pickers.
+// Anonymous Street View proxy for the public /try page.
+// Unlimited — address browsing doesn't count toward the visitor's
+// 3-action budget (vb_try_count). Only Cleanup and Generate do.
 
 import { NextResponse } from "next/server";
-import { cookies } from "next/headers";
 import {
   StreetViewError,
   computeBearing,
@@ -17,20 +16,8 @@ export const maxDuration = 30;
 
 const MIN_LEN = 5;
 const MAX_LEN = 250;
-const MAPS_COOKIE = "vb_try_maps_count";
-const MAPS_CAP = 50;
-const COST_PER_LOOKUP = 4; // geocode + metadata + 3 image fetches ≈ 5 calls
 
 export async function POST(req: Request) {
-  const cookieStore = await cookies();
-  const current = Math.max(0, parseInt(cookieStore.get(MAPS_COOKIE)?.value ?? "0", 10) || 0);
-  if (current >= MAPS_CAP) {
-    return NextResponse.json(
-      { error: "limit_reached", reason: "maps" },
-      { status: 429 },
-    );
-  }
-
   let body: unknown;
   try {
     body = await req.json();
@@ -72,16 +59,11 @@ export async function POST(req: Request) {
     const heading0 = computeBearing(meta.panoLat, meta.panoLng, geo.lat, geo.lng);
     const candidates = await fetchStreetViewCandidates(meta.panoId, heading0);
 
-    const setCookie = `${MAPS_COOKIE}=${current + COST_PER_LOOKUP}; Max-Age=86400; Path=/; SameSite=Lax`;
-
-    return NextResponse.json(
-      {
-        formattedAddress: geo.formattedAddress,
-        candidates,
-        attribution: "Imagery © Google",
-      },
-      { headers: { "Set-Cookie": setCookie } },
-    );
+    return NextResponse.json({
+      formattedAddress: geo.formattedAddress,
+      candidates,
+      attribution: "Imagery © Google",
+    });
   } catch (err) {
     if (err instanceof StreetViewError) {
       return NextResponse.json({ error: err.message }, { status: err.status });

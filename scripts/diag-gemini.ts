@@ -10,6 +10,7 @@ import { readFile } from "node:fs/promises";
 import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { GoogleGenAI } from "@google/genai";
+import { generateEdit, cleanupHousePhoto } from "../src/lib/gemini";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, "..");
@@ -130,6 +131,57 @@ async function probeImageEdit(
   }
 }
 
+// Pipeline-level probe — calls our actual generateEdit() which uses
+// generateContentWithFallback under the hood. Mimics the route's 110s
+// AbortSignal so the same deadline plumbing applies.
+async function probeGenerateEdit(imageBuffer: Buffer): Promise<ProbeResult> {
+  const start = Date.now();
+  const signal = AbortSignal.timeout(110_000);
+  try {
+    const out = await generateEdit({
+      signal,
+      userImageBuffer: imageBuffer,
+      mimeType: "image/jpeg",
+      categoryId: "roof",
+      optionId: "asphalt-black",
+    });
+    return {
+      name: `pipeline · generateEdit`,
+      ok: true,
+      ms: ms(start),
+      detail: `image=${(out.imageBuffer.length / 1024).toFixed(0)}KB · usedBackup=${out.usedBackupModel === true}`,
+    };
+  } catch (err) {
+    return {
+      name: `pipeline · generateEdit`,
+      ok: false,
+      ms: ms(start),
+      detail: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+    };
+  }
+}
+
+async function probeCleanup(imageBuffer: Buffer): Promise<ProbeResult> {
+  const start = Date.now();
+  const signal = AbortSignal.timeout(110_000);
+  try {
+    const out = await cleanupHousePhoto(imageBuffer, "image/jpeg", signal);
+    return {
+      name: `pipeline · cleanupHousePhoto`,
+      ok: true,
+      ms: ms(start),
+      detail: `image=${(out.imageBuffer.length / 1024).toFixed(0)}KB · usedBackup=${out.usedBackupModel === true}`,
+    };
+  } catch (err) {
+    return {
+      name: `pipeline · cleanupHousePhoto`,
+      ok: false,
+      ms: ms(start),
+      detail: err instanceof Error ? `${err.name}: ${err.message}` : String(err),
+    };
+  }
+}
+
 async function main() {
   const apiKey = process.env.GEMINI_API_KEY?.trim();
   if (!apiKey) {
@@ -160,6 +212,15 @@ async function main() {
 
   console.log("Probing image edit (backup)…");
   results.push(await probeImageEdit(ai, BACKUP, imageBuffer));
+
+  // ── Pipeline-level probes — exercise our actual route handlers' helpers,
+  // so we see whether 45s primary timeout + Pro→Flash fallback works as
+  // designed. These run against the route's 110s deadline (we mimic it here).
+  console.log("Probing pipeline: generateEdit(roof/asphalt-black)…");
+  results.push(await probeGenerateEdit(imageBuffer));
+
+  console.log("Probing pipeline: cleanupHousePhoto…");
+  results.push(await probeCleanup(imageBuffer));
 
   console.log("\n─ Results ──────────────────────────────────");
   for (const r of results) {
