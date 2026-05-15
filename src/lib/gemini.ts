@@ -32,18 +32,26 @@ type FallbackOutput = {
 // retrying just burns quota for the same answer.
 const CAPACITY_ERR_RE = /\b503\b|UNAVAILABLE|overloaded/i;
 
+// Per-attempt budget for the primary model. When Pro is overloaded the SDK
+// can hold the connection open well past the user-perceptible threshold; if
+// we let it run to the route's 110s deadline we never get a chance to try
+// the backup. 40s is enough for a healthy Pro response (typical 25-30s) and
+// leaves ~70s of the route budget for the backup call (Flash typical 25-30s).
+const PRIMARY_ATTEMPT_TIMEOUT_MS = 40_000;
+
 async function generateContentWithFallback(
   ai: GoogleGenAI,
   args: { contents: GenContents; signal?: AbortSignal },
   logTag: string,
 ): Promise<FallbackOutput> {
-  const baseConfig = args.signal ? { config: { abortSignal: args.signal } } : {};
-
-  async function runOnce(model: string): Promise<{ data: string; mimeType: string }> {
+  async function runOnce(
+    model: string,
+    signal?: AbortSignal,
+  ): Promise<{ data: string; mimeType: string }> {
     const response = await ai.models.generateContent({
       model,
       contents: args.contents,
-      ...baseConfig,
+      ...(signal ? { config: { abortSignal: signal } } : {}),
     });
     const parts = response.candidates?.[0]?.content?.parts ?? [];
     for (const p of parts) {
@@ -59,20 +67,40 @@ async function generateContentWithFallback(
     );
   }
 
+  // Layer a per-attempt timeout on top of the route-level signal for the
+  // primary call. If primary times out OR returns 503/UNAVAILABLE, fall back.
+  const primaryTimeout = AbortSignal.timeout(PRIMARY_ATTEMPT_TIMEOUT_MS);
+  const primarySignal = args.signal
+    ? AbortSignal.any([args.signal, primaryTimeout])
+    : primaryTimeout;
+
   try {
-    const image = await runOnce(PRIMARY_MODEL);
+    const image = await runOnce(PRIMARY_MODEL, primarySignal);
     return { image, usedBackupModel: false, modelUsed: PRIMARY_MODEL };
   } catch (err) {
+    // Did the route-level signal abort? If so, the user disconnected or the
+    // outer 110s deadline fired — don't retry, propagate.
+    if (args.signal?.aborted) throw err;
+
     const msg = err instanceof Error ? err.message : String(err);
+    const name = err instanceof Error ? err.name : "";
     const isCapacityErr = CAPACITY_ERR_RE.test(msg);
-    const canFallback = isCapacityErr && BACKUP_MODEL !== PRIMARY_MODEL;
+    // Primary attempt timed out without route signal firing → treat as a
+    // capacity-style failure and try backup. AbortError vs DOMException both
+    // surface here depending on Node/SDK version.
+    const isPrimaryTimeout =
+      primaryTimeout.aborted || name === "AbortError" || /aborted|timeout/i.test(msg);
+
+    const canFallback =
+      (isCapacityErr || isPrimaryTimeout) && BACKUP_MODEL !== PRIMARY_MODEL;
     if (!canFallback) throw err;
+
     console.log(
-      `[gemini] primary 503 → backup ${BACKUP_MODEL} (${logTag})`,
+      `[gemini] primary ${isPrimaryTimeout ? "timeout" : "503"} → backup ${BACKUP_MODEL} (${logTag})`,
     );
-    // Single retry — if backup also fails, rethrow that error so the route's
-    // 503/504 catch handles it as today.
-    const image = await runOnce(BACKUP_MODEL);
+    // Backup uses the original route-level signal — it gets the full
+    // remaining budget (up to ~70s of the route's 110s deadline).
+    const image = await runOnce(BACKUP_MODEL, args.signal);
     return { image, usedBackupModel: true, modelUsed: BACKUP_MODEL };
   }
 }
