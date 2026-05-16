@@ -1,0 +1,110 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { DarkTheme, DefaultTheme, ThemeProvider } from "@react-navigation/native";
+import { QueryClient } from "@tanstack/react-query";
+import { createAsyncStoragePersister } from "@tanstack/query-async-storage-persister";
+import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client";
+import { useFonts } from "expo-font";
+import { Stack } from "expo-router";
+import * as SplashScreen from "expo-splash-screen";
+import { StatusBar } from "expo-status-bar";
+import { useEffect } from "react";
+import { Text as RNText, TextInput as RNTextInput } from "react-native";
+import "react-native-reanimated";
+import {
+  Geist_400Regular,
+  Geist_500Medium,
+  Geist_600SemiBold,
+  Geist_700Bold,
+} from "@expo-google-fonts/geist";
+import "../global.css";
+
+import { useColorScheme } from "@/hooks/use-color-scheme";
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      retry: 1,
+      refetchOnWindowFocus: false,
+      // gcTime must be ≥ persist maxAge so hydrated queries aren't immediately
+      // garbage-collected before TanStack Query treats them as still-valid.
+      gcTime: 1000 * 60 * 60 * 24,
+    },
+  },
+});
+
+const queryPersister = createAsyncStoragePersister({
+  storage: AsyncStorage,
+  key: "vb-rq-cache",
+});
+
+// Only persist the projects list — usage / generations / categories all
+// re-fetch cheaply and shouldn't burn AsyncStorage space on cold start.
+const persistOptions = {
+  persister: queryPersister,
+  maxAge: 1000 * 60 * 60 * 24, // 24h
+  dehydrateOptions: {
+    shouldDehydrateQuery: (q: { queryKey: readonly unknown[] }) =>
+      Array.isArray(q.queryKey) && q.queryKey[0] === "projects",
+  },
+};
+
+SplashScreen.preventAutoHideAsync().catch(() => {
+  /* ignore — re-running prevention is harmless */
+});
+
+// Default every Text/TextInput in the app to Geist Regular. Individual
+// styles still win via NativeWind's font-* classes, so this is just the
+// "if you didn't say otherwise" fallback.
+type WithDefaultProps = { defaultProps?: { style?: unknown } };
+const RNTextWithDefaults = RNText as unknown as WithDefaultProps;
+RNTextWithDefaults.defaultProps = RNTextWithDefaults.defaultProps ?? {};
+(RNTextWithDefaults.defaultProps as { style?: unknown }).style = [
+  { fontFamily: "Geist_400Regular" },
+  (RNTextWithDefaults.defaultProps as { style?: unknown }).style,
+];
+const RNInputWithDefaults = RNTextInput as unknown as WithDefaultProps;
+RNInputWithDefaults.defaultProps = RNInputWithDefaults.defaultProps ?? {};
+(RNInputWithDefaults.defaultProps as { style?: unknown }).style = [
+  { fontFamily: "Geist_400Regular" },
+  (RNInputWithDefaults.defaultProps as { style?: unknown }).style,
+];
+
+export default function RootLayout() {
+  const colorScheme = useColorScheme();
+  const [fontsLoaded, fontError] = useFonts({
+    Geist_400Regular,
+    Geist_500Medium,
+    Geist_600SemiBold,
+    Geist_700Bold,
+  });
+
+  useEffect(() => {
+    if (fontsLoaded || fontError) {
+      SplashScreen.hideAsync().catch(() => {});
+    }
+  }, [fontsLoaded, fontError]);
+
+  // Hold rendering until fonts resolve (success OR error — fontError lets us
+  // fall back to system fonts rather than hanging on a slow network).
+  if (!fontsLoaded && !fontError) return null;
+
+  return (
+    <PersistQueryClientProvider
+      client={queryClient}
+      persistOptions={persistOptions}
+    >
+      <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="index" />
+          <Stack.Screen name="(auth)" />
+          {/* Authed group can never be popped back to the homepage by an
+              iOS edge-swipe — `gestureEnabled: false` on the ROOT stack's
+              entry is what blocks it. (Inside (app) the inner stack still
+              has gestures so dashboard ↔ categories ↔ usage works.) */}
+          <Stack.Screen name="(app)" options={{ gestureEnabled: false }} />
+        </Stack>
+        <StatusBar style="auto" />
+      </ThemeProvider>
+    </PersistQueryClientProvider>
+  );
+}
