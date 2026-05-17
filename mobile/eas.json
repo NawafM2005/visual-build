@@ -29,9 +29,9 @@
   "submit": {
     "production": {
       "ios": {
-        "appleId": "REPLACE_WITH_YOUR_APPLE_ID",
-        "ascAppId": "REPLACE_WITH_ASC_APP_ID",
-        "appleTeamId": "REPLACE_WITH_APPLE_TEAM_ID"
+        "appleId": "nawaf.mahmood2005@gmail.com",
+        "ascAppId": "6770316632",
+        "appleTeamId": "XDTDFD7U4H"
       },
       "android": {
         "serviceAccountKeyPath": "./play-store-service-account.json",

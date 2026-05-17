@@ -9,6 +9,7 @@
     "start": "next start",
     "lint": "eslint",
     "build:demo": "tsx --env-file=.env.local scripts/build-demo.ts",
+    "gen:store-assets": "tsx --env-file=.env.local scripts/generate-store-assets.ts",
     "db:types": "npx supabase gen types typescript --project-id ryzluclwbechgvxgrfhk > src/lib/db/types.ts",
     "test": "npm run test:api && npm run test:e2e",
     "test:e2e": "playwright test",
