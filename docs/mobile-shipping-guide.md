@@ -15,15 +15,15 @@ artwork that have to come from outside the repo.
 ## 0. Pre-flight checklist
 
 - [X] Apply pending Supabase migrations (`supabase/migrations/*.sql`) via
-      the Supabase dashboard SQL editor. The custom-category hide toggle
-      depends on `20260516000001_custom_category_is_hidden.sql`.
+  the Supabase dashboard SQL editor. The custom-category hide toggle
+  depends on `20260516000001_custom_category_is_hidden.sql`.
 - [X] Web app is deployed and reachable on a stable HTTPS domain (see
-      [`web-deploy-guide.md`](./web-deploy-guide.md)).
-- [ ] Privacy policy hosted at `/privacy` on the web app (Apple requires
-      a published URL; see §6).
-- [ ] **Apple Developer Program** membership active ($99/yr).
-- [ ] You can install Expo Go on a real iPhone and the current dev app
-      loads.
+  [`web-deploy-guide.md`](./web-deploy-guide.md)).
+- [X] Privacy policy hosted at `/privacy` on the web app (Apple requires
+  a published URL; see §6).
+- [X] **Apple Developer Program** membership active ($99/yr).
+- [X] You can install Expo Go on a real iPhone and the current dev app
+  loads.
 
 ---
 
@@ -32,11 +32,11 @@ artwork that have to come from outside the repo.
 `mobile/assets/images/` currently has the default Expo template artwork.
 Swap in the VisualBuild branding before submitting:
 
-| File | Size | Notes |
-| --- | --- | --- |
-| `icon.png` | 1024×1024 PNG | iOS app icon. No transparency, no rounded corners (the OS rounds them). |
+| File                | Size                   | Notes                                                                            |
+| ------------------- | ---------------------- | -------------------------------------------------------------------------------- |
+| `icon.png`        | 1024×1024 PNG         | iOS app icon. No transparency, no rounded corners (the OS rounds them).          |
 | `splash-icon.png` | square (e.g. 512×512) | Centred logo on splash screen, sized down to 200pt wide. Transparent background. |
-| `favicon.png` | 48×48 PNG | Web preview favicon. |
+| `favicon.png`     | 48×48 PNG             | Web preview favicon.                                                             |
 
 The Android adaptive-icon files (`android-icon-foreground/background/monochrome.png`)
 are referenced in `mobile/app.json` but unused while we're iOS-only —
@@ -106,7 +106,7 @@ downloadable `.ipa`.
 Don't go straight to production. Catch device-specific bugs in TestFlight:
 
 ```sh
-eas submit --platform ios --latest --track testflight
+eas submit --platform ios --latest
 ```
 
 Invite yourself + a few contractors via App Store Connect → TestFlight →
@@ -117,16 +117,16 @@ Test the whole flow on a fresh device:
 - [ ] Open the app → marketing homepage loads.
 - [ ] Tap **Try free** → /try → pick a photo OR enter address → generate.
 - [ ] Tap **Sign in** → log in with a real contractor account → land on
-      dashboard.
+  dashboard.
 - [ ] Pick a photo → category → generate → see before/after.
 - [ ] Open Projects → see the project you just made.
 - [ ] Tap **Download** → save image + PDF.
 - [ ] Tap **Share** → native share sheet → paste link in iMessage to
-      yourself → opens in browser.
+  yourself → opens in browser.
 - [ ] /categories → toggle a built-in → reload → still toggled.
 - [ ] Profile menu → Sign out → land on homepage.
 - [ ] Force-quit + reopen while signed in → straight to dashboard (no
-      homepage flash).
+  homepage flash).
 
 ---
 
@@ -153,7 +153,7 @@ Add the page at `web/src/app/(marketing)/privacy/page.tsx` and link to
 When TestFlight looks good:
 
 ```sh
-eas submit --platform ios --latest --track production
+eas submit --platform ios --latest
 ```
 
 ### App Store reviewer notes
@@ -189,15 +189,15 @@ Notes
 
 You'll be asked to upload these in App Store Connect (not in `mobile/`).
 
-| Asset | Required |
-| --- | --- |
-| App icon | from build |
-| Screenshots — 6.7" iPhone (e.g. iPhone 15 Pro Max), 6.5" iPhone, 5.5" iPhone | 3–5 per size |
-| App preview video | optional |
-| Short description | 30 chars |
-| Full description | 4000 chars |
-| Keywords | comma-separated, 100 chars total |
-| Category | "Productivity" (primary) + "Photo & Video" (secondary) |
+| Asset                                                                         | Required                                               |
+| ----------------------------------------------------------------------------- | ------------------------------------------------------ |
+| App icon                                                                      | from build                                             |
+| Screenshots — 6.7" iPhone (e.g. iPhone 15 Pro Max), 6.5" iPhone, 5.5" iPhone | 3–5 per size                                          |
+| App preview video                                                             | optional                                               |
+| Short description                                                             | 30 chars                                               |
+| Full description                                                              | 4000 chars                                             |
+| Keywords                                                                      | comma-separated, 100 chars total                       |
+| Category                                                                      | "Productivity" (primary) + "Photo & Video" (secondary) |
 
 Generate screenshots from a real device (or [`fastlane snapshot`] if
 fancier). Best ones: empty dashboard → photo picked → generation result
@@ -220,7 +220,7 @@ bumps), build + submit again:
 ```sh
 # Bump mobile/app.json `version` (user-facing semver).
 eas build --platform ios --profile production
-eas submit --platform ios --latest --track production
+eas submit --platform ios --latest
 ```
 
 EAS auto-increments the iOS build number (`appVersionSource: "remote"`
@@ -230,12 +230,12 @@ in `eas.json`).
 
 ## Files of interest
 
-| File | Controls |
-| --- | --- |
-| `mobile/app.json` | App identity, icons, permissions, plugins |
-| `mobile/eas.json` | Build profiles + submit config |
-| `mobile/.env.example` | Required env vars (copy to `.env.local` for dev) |
-| `mobile/assets/images/` | App icons + splash artwork |
+| File                      | Controls                                           |
+| ------------------------- | -------------------------------------------------- |
+| `mobile/app.json`       | App identity, icons, permissions, plugins          |
+| `mobile/eas.json`       | Build profiles + submit config                     |
+| `mobile/.env.example`   | Required env vars (copy to `.env.local` for dev) |
+| `mobile/assets/images/` | App icons + splash artwork                         |
 
 ## Things only you can do
 
@@ -245,8 +245,7 @@ in `eas.json`).
 - [ ] Take App Store screenshots (3–5 per device size, real device)
 - [ ] Write App Store description + keywords
 - [ ] Provide demo contractor credentials in App Review Information
-- [ ] Run `eas init`, `eas build --platform ios`, `eas submit
-      --platform ios` once the above is ready
+- [ ] Run `eas init`, `eas build --platform ios`, `eas submit --platform ios` once the above is ready
 
 ---
 

@@ -21,6 +21,7 @@ import { GoogleGenAI } from "@google/genai";
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import sharp from "sharp";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const OUTPUT_DIR = resolve(__dirname, "../../docs/app-store-assets-output");
@@ -76,7 +77,16 @@ type Asset = {
   filename: string;
   description: string;
   prompt: string;
+  // Optional post-process: resize the raw Gemini output to exactly these
+  // pixel dimensions using sharp's lanczos3 kernel. Used for App Store
+  // screenshots because Gemini ignores the per-prompt dimension request
+  // and outputs at ~704×1520 natively. App Store iPhone 6.5"/6.7" slot
+  // needs 1284×2778. Icon + splash skip this and keep native pixels.
+  resizeTo?: { width: number; height: number };
 };
+
+// Apple App Store iPhone 6.5"/6.7" portrait screenshot spec.
+const APP_STORE_SCREENSHOT = { width: 1284, height: 2778 } as const;
 
 const ASSETS: Asset[] = [
   // ── 01. App icon — simple house, split before/after ───────────────
@@ -167,6 +177,7 @@ screen.`,
     key: "screenshot-1-hero",
     filename: "03-screenshot-1-hero",
     description: "Screenshot 1 — Hero (white bg, tilted phone on brand disc, feature footer)",
+    resizeTo: APP_STORE_SCREENSHOT,
     prompt: `${THEME}
 
 Create a polished, App Store-quality marketing screenshot for ${PRODUCT}.
@@ -176,7 +187,9 @@ Vercel / Apple iPhone Pro launch), NOT a generic SaaS template.
 
 Composition (LIGHT EDITORIAL layout — white canvas, well-filled with
 distinct visual zones, every element has a purpose):
-- Portrait, 9:19.5 aspect ratio (target 1320×2868 px).
+- Portrait orientation, EXACT canvas dimensions 1284×2778 pixels
+  (Apple App Store iPhone 6.5"/6.7" screenshot spec — must be these
+  exact pixels, no cropping). Aspect ratio is ~9:19.5.
 - Background: flat pure white "#FFFFFF" — single uniform colour
   across the entire canvas. STRICTLY no gradient, no glow, no
   texture, no lighting effect, no noise.
@@ -248,13 +261,16 @@ present pulls its weight — no padding-just-to-fill.`,
     key: "screenshot-2-result",
     filename: "04-screenshot-2-result",
     description: "Screenshot 2 — Result (tilted phone, floating material swatches)",
+    resizeTo: APP_STORE_SCREENSHOT,
     prompt: `${THEME}
 
 Create a polished App Store marketing screenshot for ${PRODUCT}.
 
 Composition (TILTED-PHONE WITH FLOATING-CHIP layout — different from
 all other screenshots in the set):
-- Portrait, 9:19.5 aspect ratio (target 1320×2868 px).
+- Portrait orientation, EXACT canvas dimensions 1284×2778 pixels
+  (Apple App Store iPhone 6.5"/6.7" screenshot spec — must be these
+  exact pixels, no cropping). Aspect ratio is ~9:19.5.
 - Background: flat warm off-white "#FAFAFA", uniform colour across the
   entire canvas. NO glow, NO spotlight, NO gradient behind the phone.
   Just a single flat fill.
@@ -294,12 +310,15 @@ Premium, slightly playful — like a Linear product launch graphic.`,
     key: "screenshot-3-address",
     filename: "05-screenshot-3-address",
     description: "Screenshot 3 — Address lookup (map-themed background)",
+    resizeTo: APP_STORE_SCREENSHOT,
     prompt: `${THEME}
 
 Create a polished App Store marketing screenshot for ${PRODUCT}.
 
 Composition (MAP-BACKGROUND layout — different from all other shots):
-- Portrait, 9:19.5 aspect ratio (target 1320×2868 px).
+- Portrait orientation, EXACT canvas dimensions 1284×2778 pixels
+  (Apple App Store iPhone 6.5"/6.7" screenshot spec — must be these
+  exact pixels, no cropping). Aspect ratio is ~9:19.5.
 - Background: a clean, abstract stylised map texture — pale grey
   streets and softer pale-blue blocks of buildings on an off-white
   base. NOT a real Google Maps screenshot, just a stylised
@@ -338,13 +357,16 @@ Premium, map-themed, distinct from the other screenshots in the set.`,
     key: "screenshot-4-prompt",
     filename: "06-screenshot-4-custom-prompt",
     description: "Screenshot 4 — Custom prompt (split layout with text excerpts)",
+    resizeTo: APP_STORE_SCREENSHOT,
     prompt: `${THEME}
 
 Create a polished App Store marketing screenshot for ${PRODUCT}.
 
 Composition (SPLIT LAYOUT — phone on right, text excerpts on left, no
 other screenshot uses this):
-- Portrait, 9:19.5 aspect ratio (target 1320×2868 px).
+- Portrait orientation, EXACT canvas dimensions 1284×2778 pixels
+  (Apple App Store iPhone 6.5"/6.7" screenshot spec — must be these
+  exact pixels, no cropping). Aspect ratio is ~9:19.5.
 - Background: pure white "#FFFFFF" on the left half, flat brand-blue
   "#5558FF" on the right half, divided by a HARD straight diagonal
   edge running from approximately the top-right corner area down to
@@ -387,13 +409,16 @@ Editorial, split-layout, distinct from the centred-phone screenshots.`,
     key: "screenshot-5-share",
     filename: "07-screenshot-5-share",
     description: "Screenshot 5 — Share / Download (chat-style stickers)",
+    resizeTo: APP_STORE_SCREENSHOT,
     prompt: `${THEME}
 
 Create a polished App Store marketing screenshot for ${PRODUCT}.
 
 Composition (CHAT-OVERLAY layout — phone in centre, message bubbles
 floating around it):
-- Portrait, 9:19.5 aspect ratio (target 1320×2868 px).
+- Portrait orientation, EXACT canvas dimensions 1284×2778 pixels
+  (Apple App Store iPhone 6.5"/6.7" screenshot spec — must be these
+  exact pixels, no cropping). Aspect ratio is ~9:19.5.
 - Background: flat solid pale sage "#F4F7F5" — single uniform colour
   across the entire canvas. NO gradient, NO fade to white.
 - Top 25%: headline "Ship with the quote." in Geist Bold, near-black,
@@ -430,13 +455,16 @@ Editorial, conversational, distinct from every other shot.`,
     key: "screenshot-6-power",
     filename: "08-screenshot-6-power-features",
     description: "Screenshot 6 — Power features (Usage + Categories + Projects, triptych)",
+    resizeTo: APP_STORE_SCREENSHOT,
     prompt: `${THEME}
 
 Create a polished App Store marketing screenshot for ${PRODUCT}.
 
 Composition (TRIPTYCH layout — three smaller phone mockups fanned in a
 row, NONE of the other screenshots use this):
-- Portrait, 9:19.5 aspect ratio (target 1320×2868 px).
+- Portrait orientation, EXACT canvas dimensions 1284×2778 pixels
+  (Apple App Store iPhone 6.5"/6.7" screenshot spec — must be these
+  exact pixels, no cropping). Aspect ratio is ~9:19.5.
 - Background: pure white "#FFFFFF" with a thick brand-blue
   ("#5558FF") horizontal band running across the centre third of the
   canvas (about 35% of canvas height). The three phones sit in front
@@ -524,11 +552,31 @@ async function generateOne(
     return;
   }
 
-  const bytes = Buffer.from(img.inlineData.data, "base64");
+  const rawBytes = Buffer.from(img.inlineData.data, "base64");
   const path = resolve(OUTPUT_DIR, `${label}.png`);
-  await writeFile(path, bytes);
+
+  // Gemini's image model has a fixed native output resolution
+  // (~704×1520 for portrait 9:19.5) regardless of what we ask for in the
+  // prompt. For App Store screenshots Apple requires exact pixel sizes,
+  // so resize to the asset's target dimensions via sharp's lanczos3
+  // kernel before writing. Icon + splash skip this and keep the raw
+  // Gemini output.
+  let finalBytes: Buffer = rawBytes;
+  let resizeNote = "";
+  if (asset.resizeTo) {
+    const meta = await sharp(rawBytes).metadata();
+    finalBytes = await sharp(rawBytes)
+      .resize(asset.resizeTo.width, asset.resizeTo.height, {
+        kernel: "lanczos3",
+        fit: "fill",
+      })
+      .png({ compressionLevel: 9, palette: false })
+      .toBuffer();
+    resizeNote = ` · resized ${meta.width ?? "?"}×${meta.height ?? "?"} → ${asset.resizeTo.width}×${asset.resizeTo.height}`;
+  }
+  await writeFile(path, finalBytes);
   console.log(
-    `  ✓ ${((Date.now() - start) / 1000).toFixed(1)}s · ${(bytes.length / 1024).toFixed(0)} KB · ${path}`,
+    `  ✓ ${((Date.now() - start) / 1000).toFixed(1)}s · ${(finalBytes.length / 1024).toFixed(0)} KB · ${path}${resizeNote}`,
   );
 }
 
