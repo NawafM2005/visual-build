@@ -1,7 +1,11 @@
-# Mobile shipping guide
+# Mobile shipping guide (iOS / App Store)
 
 Step-by-step for taking the Expo app from "works in Expo Go on my phone"
-to "live in the App Store + Google Play Store."
+to "live in the Apple App Store."
+
+> Scope: **iOS only**. Android / Google Play Store is deferred. The
+> Android build profile is still in `mobile/eas.json` so you can flip it
+> on later — just skip every Android section here for now.
 
 The code is done — what's below is the configuration, accounts, and
 artwork that have to come from outside the repo.
@@ -10,17 +14,16 @@ artwork that have to come from outside the repo.
 
 ## 0. Pre-flight checklist
 
-- [ ] Apply pending Supabase migrations (`supabase/migrations/*.sql`) via
+- [X] Apply pending Supabase migrations (`supabase/migrations/*.sql`) via
       the Supabase dashboard SQL editor. The custom-category hide toggle
       depends on `20260516000001_custom_category_is_hidden.sql`.
-- [ ] Web app is deployed and reachable on a stable HTTPS domain (see
+- [X] Web app is deployed and reachable on a stable HTTPS domain (see
       [`web-deploy-guide.md`](./web-deploy-guide.md)).
-- [ ] Privacy policy hosted at `/privacy` on the web app (required by both
-      stores; see §7).
-- [ ] Apple Developer Program ($99/yr) + Google Play Console ($25 one-time)
-      accounts active.
-- [ ] You can install Expo Go on a real iPhone + Android device and the
-      current development app loads.
+- [ ] Privacy policy hosted at `/privacy` on the web app (Apple requires
+      a published URL; see §6).
+- [ ] **Apple Developer Program** membership active ($99/yr).
+- [ ] You can install Expo Go on a real iPhone and the current dev app
+      loads.
 
 ---
 
@@ -30,13 +33,14 @@ artwork that have to come from outside the repo.
 Swap in the VisualBuild branding before submitting:
 
 | File | Size | Notes |
-|---|---|---|
+| --- | --- | --- |
 | `icon.png` | 1024×1024 PNG | iOS app icon. No transparency, no rounded corners (the OS rounds them). |
 | `splash-icon.png` | square (e.g. 512×512) | Centred logo on splash screen, sized down to 200pt wide. Transparent background. |
-| `android-icon-foreground.png` | 1024×1024 | Foreground layer of the adaptive icon. Safe zone in the inner 660×660. |
-| `android-icon-background.png` | 1024×1024 | Background layer. Solid `#5558FF` works. |
-| `android-icon-monochrome.png` | 1024×1024 | Monochrome version for themed icons (Android 13+). |
 | `favicon.png` | 48×48 PNG | Web preview favicon. |
+
+The Android adaptive-icon files (`android-icon-foreground/background/monochrome.png`)
+are referenced in `mobile/app.json` but unused while we're iOS-only —
+leave the template ones in place or delete the Android block from `app.json`.
 
 Budget half a day in Figma; use the existing `logo.png` as the source.
 
@@ -61,28 +65,7 @@ Budget half a day in Figma; use the existing `logo.png` as the source.
 
 ---
 
-## 3. Google Play Console
-
-1. Play Console → All apps → **Create app**.
-2. Package name: `com.visualbuild.app`.
-3. Default language, app name, free/paid (Free), declarations.
-4. **Service account** for `eas submit`:
-   - Console → Setup → API access → Create new service account in the
-     linked Google Cloud project.
-   - Grant the service account the **"Release manager"** role in Play
-     Console (Users and permissions → Invite users → Add app → Release
-     manager).
-   - Download the JSON key, save as `mobile/play-store-service-account.json`.
-   - The path is already in the root `.gitignore` so it won't be committed.
-5. Fill in the dashboard:
-   - **Data safety** form (declare: photos uploaded, used for App
-     Functionality; account data, used for auth).
-   - **Content rating** questionnaire.
-   - **Privacy policy URL** → `https://your-domain.com/privacy`.
-
----
-
-## 4. EAS setup
+## 3. EAS setup
 
 ```sh
 npm install -g eas-cli
@@ -105,35 +88,32 @@ app authenticates against the same Supabase project as the web app.)
 
 ---
 
-## 5. First production build
+## 4. First production build (iOS)
 
 ```sh
 cd mobile
-eas build --platform all --profile production
+eas build --platform ios --profile production
 ```
 
-EAS provisions iOS signing certs (choose **"let EAS manage credentials"**
-on first run) and generates an Android keystore. Build takes 15–30 min in
-EAS's cloud; you get a `.ipa` and `.aab` to download.
-
-Verify locally if you want, or jump straight to step 6.
+EAS provisions iOS signing certs on the first run — choose **"let EAS
+manage credentials"**. Build takes 15–30 min in EAS's cloud; you get a
+downloadable `.ipa`.
 
 ---
 
-## 6. Internal testing first (recommended)
+## 5. TestFlight first
 
-Don't go straight to production. Catch device-specific bugs in TestFlight
-+ Play Internal Testing:
+Don't go straight to production. Catch device-specific bugs in TestFlight:
 
 ```sh
 eas submit --platform ios --latest --track testflight
-eas submit --platform android --latest --track internal
 ```
 
-Invite yourself + a few contractors. iTunes Connect → TestFlight →
-Internal Testing. Play Console → Testing → Internal testing.
+Invite yourself + a few contractors via App Store Connect → TestFlight →
+Internal Testing.
 
 Test the whole flow on a fresh device:
+
 - [ ] Open the app → marketing homepage loads.
 - [ ] Tap **Try free** → /try → pick a photo OR enter address → generate.
 - [ ] Tap **Sign in** → log in with a real contractor account → land on
@@ -150,9 +130,9 @@ Test the whole flow on a fresh device:
 
 ---
 
-## 7. Privacy policy
+## 6. Privacy policy
 
-Both stores require a published privacy policy URL. Minimum coverage:
+Apple requires a published privacy policy URL. Minimum coverage:
 
 - **What we collect**: email + name (contractor account creation),
   uploaded photos, generated images, share links.
@@ -164,18 +144,16 @@ Both stores require a published privacy policy URL. Minimum coverage:
 - **Contact**: your contact email + phone (`shared/config/contact.ts`).
 
 Add the page at `web/src/app/(marketing)/privacy/page.tsx` and link to
-`https://your-domain.com/privacy` from both store listings + the in-app
-sign-in screen if you want.
+`https://your-domain.com/privacy` from the App Store listing.
 
 ---
 
-## 8. App Store production submission
+## 7. App Store production submission
 
-When internal testing looks good:
+When TestFlight looks good:
 
 ```sh
 eas submit --platform ios --latest --track production
-eas submit --platform android --latest --track production
 ```
 
 ### App Store reviewer notes
@@ -194,7 +172,7 @@ Notes
   rather see the AI flow without an account.
 ```
 
-### Common rejection reasons + fixes (Apple)
+### Common rejection reasons + fixes
 
 - **No demo creds** → see above.
 - **Photo permission not justified** → the `photosPermission` /
@@ -203,30 +181,23 @@ Notes
 - **AI/generated content not declared** → in App Privacy → Data Used to
   Track + Data Linked to User, mark "User Photos" as collected, used for
   "App Functionality."
-- **Privacy policy URL missing** → see §7.
-
-### Play Store common reasons
-
-- Data safety form mismatches what the app does — declare photo uploads
-  + account info.
-- Foreground service / background permission added without need — we
-  don't request either.
+- **Privacy policy URL missing** → see §6.
 
 ---
 
-## 9. Required store assets
+## 8. Required App Store assets
 
-You'll be asked to upload these in the dashboards (not in `mobile/`).
+You'll be asked to upload these in App Store Connect (not in `mobile/`).
 
-| Asset | iOS | Android |
-|---|---|---|
-| App icon | from build | from build |
-| Screenshots (6.7", 6.5", 5.5" iPhone; 7", 10" tablet for Android) | 3-5 | 2-8 |
-| App preview video | optional | optional |
-| Promotional graphic | n/a | 1024×500 PNG/JPG |
-| Short description | 30 chars | 80 chars |
-| Full description | 4000 chars | 4000 chars |
-| Keywords / category | "Productivity" + "Photo & Video" | "Productivity" |
+| Asset | Required |
+| --- | --- |
+| App icon | from build |
+| Screenshots — 6.7" iPhone (e.g. iPhone 15 Pro Max), 6.5" iPhone, 5.5" iPhone | 3–5 per size |
+| App preview video | optional |
+| Short description | 30 chars |
+| Full description | 4000 chars |
+| Keywords | comma-separated, 100 chars total |
+| Category | "Productivity" (primary) + "Photo & Video" (secondary) |
 
 Generate screenshots from a real device (or [`fastlane snapshot`] if
 fancier). Best ones: empty dashboard → photo picked → generation result
@@ -234,10 +205,10 @@ fancier). Best ones: empty dashboard → photo picked → generation result
 
 ---
 
-## 10. Iterating after launch
+## 9. Iterating after launch
 
 For JS-only changes (UI, new screens, prompt tweaks), ship over-the-air —
-no store re-review:
+no App Store re-review:
 
 ```sh
 eas update --branch production
@@ -248,33 +219,44 @@ bumps), build + submit again:
 
 ```sh
 # Bump mobile/app.json `version` (user-facing semver).
-eas build --platform all --profile production
+eas build --platform ios --profile production
 eas submit --platform ios --latest --track production
-eas submit --platform android --latest --track production
 ```
 
-EAS auto-increments the iOS build number and Android versionCode
-(`appVersionSource: "remote"` in `eas.json`).
+EAS auto-increments the iOS build number (`appVersionSource: "remote"`
+in `eas.json`).
 
 ---
 
 ## Files of interest
 
 | File | Controls |
-|---|---|
+| --- | --- |
 | `mobile/app.json` | App identity, icons, permissions, plugins |
 | `mobile/eas.json` | Build profiles + submit config |
 | `mobile/.env.example` | Required env vars (copy to `.env.local` for dev) |
 | `mobile/assets/images/` | App icons + splash artwork |
-| `mobile/play-store-service-account.json` | (gitignored) Play submit creds |
 
 ## Things only you can do
 
 - [ ] Pay for Apple Developer Program ($99/yr)
-- [ ] Pay for Google Play Console ($25 one-time)
-- [ ] Design + export the 6 icon/splash assets in §1
-- [ ] Write the privacy policy in §7 and host at `/privacy`
-- [ ] Take store screenshots (5-8 images, real device)
-- [ ] Write store descriptions (short + full, both stores)
+- [ ] Design + export the icon + splash assets in §1
+- [ ] Write the privacy policy in §6 and host at `/privacy`
+- [ ] Take App Store screenshots (3–5 per device size, real device)
+- [ ] Write App Store description + keywords
 - [ ] Provide demo contractor credentials in App Review Information
-- [ ] Run `eas init`, `eas build`, `eas submit` once the above is ready
+- [ ] Run `eas init`, `eas build --platform ios`, `eas submit
+      --platform ios` once the above is ready
+
+---
+
+## When you decide to add Android later
+
+- Re-add a `## Google Play Console` setup section (account, service
+  account JSON, data-safety form, content rating).
+- `mobile/app.json` already has `android.package` set + adaptive-icon
+  paths; design the three Android icon layers.
+- `mobile/eas.json` already has the `submit.production.android` block
+  with a `serviceAccountKeyPath` placeholder.
+- Build with `eas build --platform android --profile production`,
+  submit with `eas submit --platform android`.
