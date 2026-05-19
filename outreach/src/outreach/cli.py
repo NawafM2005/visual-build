@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import hashlib
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -9,22 +8,19 @@ import typer
 import yaml
 
 from outreach.scrape.places import place_details, text_search
-from outreach.scrape.qualify import normalize_phone, qualify
-from outreach.settings import ROOT, settings
+from outreach.scrape.qualify import qualify
+from outreach.settings import ROOT
 from outreach.sheets.client import (
     append_prospects,
-    append_sent_log,
     existing_place_ids,
     fetch_all_prospects,
-    find_row_by_phone,
-    get_last_reply_sync,
-    set_last_reply_sync,
-    update_prospect_status,
+    find_row_by_place_id,
+    update_prepared,
+    update_status,
 )
 from outreach.sheets.schema import Status
-from outreach.sms.compliance import apply_footer, in_quiet_hours, is_stop_message
-from outreach.sms.throttle import Throttle
-from outreach.sms.twilio_client import fetch_inbound_since, send_sms
+from outreach.sms.compliance import apply_footer
+from outreach.sms.link import hyperlink_formula
 from outreach.templates import render
 
 app = typer.Typer(add_completion=False, help="VisualBuild outreach pipeline.")
@@ -34,10 +30,6 @@ TARGETS_FILE = ROOT / "config" / "targets.yaml"
 
 def _load_targets() -> dict[str, Any]:
     return yaml.safe_load(Path(TARGETS_FILE).read_text())
-
-
-def _idempotency_key(place_id: str, template_version: str) -> str:
-    return hashlib.sha256(f"{place_id}:{template_version}".encode()).hexdigest()[:16]
 
 
 @app.command()
@@ -103,7 +95,8 @@ def scrape(
                     "discovered_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                     "status": Status.NEW.value,
                     "last_action_at": "",
-                    "message_sid": "",
+                    "message_preview": "",
+                    "sms_link": "",
                     "notes": "",
                 }
             )
@@ -114,41 +107,20 @@ def scrape(
 
 
 @app.command()
-def send(
-    limit: int = typer.Option(50, help="Max sends this run."),
+def prepare(
+    limit: int = typer.Option(50, help="Max rows to prepare this run."),
     trade: str = typer.Option("", help="Filter to a single trade."),
-    dry_run: bool = typer.Option(False, "--dry-run", help="Render and print only."),
 ) -> None:
-    """Send SMS to qualified `new` prospects, updating the sheet as we go."""
+    """Render the message + sms: deeplink for each qualified `new` row.
+
+    Open the sheet on your phone and tap the link in the `sms_link` column —
+    your Messages app opens with the recipient and body pre-filled.
+    """
     rows = fetch_all_prospects()
+    prepared = 0
 
-    if in_quiet_hours() and not dry_run:
-        typer.echo(
-            f"In quiet hours ({settings.quiet_hours_start}-{settings.quiet_hours_end}"
-            f" {settings.default_timezone}). Aborting."
-        )
-        raise typer.Exit(code=1)
-
-    today_iso = datetime.now(settings.tz).date().isoformat()
-    sent_today = sum(
-        1
-        for r in rows
-        if r.get("status") == Status.SENT.value
-        and str(r.get("last_action_at", "")).startswith(today_iso)
-    )
-    throttle = Throttle(
-        per_second_cap=settings.per_second_cap,
-        daily_cap=settings.daily_send_cap,
-        sent_today=sent_today,
-    )
-    typer.echo(f"Already sent today: {sent_today}/{settings.daily_send_cap}")
-
-    sends_done = 0
     for sheet_row_idx, row in enumerate(rows, start=2):
-        if sends_done >= limit:
-            break
-        if not throttle.can_send():
-            typer.echo("Daily cap reached.")
+        if prepared >= limit:
             break
         if str(row.get("qualified", "")).upper() != "TRUE":
             continue
@@ -170,77 +142,51 @@ def send(
             },
         )
         full_body = apply_footer(body)
+        formula = hyperlink_formula(phone, full_body, label="Send")
 
-        idem = _idempotency_key(row["place_id"], settings.template_version)
+        update_prepared(
+            sheet_row_idx,
+            message_preview=full_body,
+            sms_link_formula=formula,
+        )
+        prepared += 1
+        typer.echo(f"  ready -> {row.get('business_name')} ({phone})")
 
-        if dry_run:
-            typer.echo(f"[dry-run] -> {phone} ({len(full_body)} chars)\n  {full_body}\n")
-            sends_done += 1
-            continue
-
-        throttle.wait_for_slot()
-        result = send_sms(phone, full_body)
-        throttle.record_send()
-        sends_done += 1
-
-        log_entry = {
-            "timestamp": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-            "place_id": row.get("place_id", ""),
-            "business_name": row.get("business_name", ""),
-            "phone_e164": phone,
-            "template_version": settings.template_version,
-            "body": full_body,
-            "result": "sent" if result.ok else "failed",
-            "message_sid": result.message_sid,
-            "error_code": result.error_code,
-            "idempotency_key": idem,
-        }
-        append_sent_log(log_entry)
-
-        if result.ok:
-            update_prospect_status(
-                sheet_row_idx,
-                status=Status.SENT,
-                message_sid=result.message_sid,
-            )
-            typer.echo(f"  sent  -> {phone} ({result.message_sid})")
-        else:
-            update_prospect_status(
-                sheet_row_idx,
-                status=Status.FAILED,
-                notes_append=f"twilio:{result.error_code} {result.error_message}",
-            )
-            typer.echo(f"  fail  -> {phone} ({result.error_code} {result.error_message})")
-
-    typer.echo(f"Done. Attempted {sends_done} sends.")
+    typer.echo(f"Prepared {prepared} rows. Tap the Send link on your phone to send.")
 
 
-@app.command("sync-replies")
-def sync_replies() -> None:
-    """Poll Twilio for inbound messages and update prospect statuses."""
-    last = get_last_reply_sync()
-    since = last or datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0)
-    since_iso = since.astimezone(timezone.utc).isoformat()
-    typer.echo(f"Fetching inbound messages since {since_iso}")
-
-    messages = fetch_inbound_since(since_iso)
+@app.command("mark-sent")
+def mark_sent(
+    place_ids: list[str] = typer.Argument(..., help="One or more place_ids to mark as sent."),
+) -> None:
+    """Flip the given rows from `ready` to `sent` after you've tapped Send."""
     updated = 0
-    for msg in messages:
-        from_phone = normalize_phone(msg.from_)
-        if not from_phone:
-            continue
-        row_idx = find_row_by_phone(from_phone)
+    for pid in place_ids:
+        row_idx = find_row_by_place_id(pid)
         if not row_idx:
+            typer.echo(f"  miss  -> {pid} (not in sheet)")
             continue
-        if is_stop_message(msg.body or ""):
-            update_prospect_status(row_idx, status=Status.OPTED_OUT, notes_append="STOP received")
-        else:
-            snippet = (msg.body or "").strip().replace("\n", " ")[:140]
-            update_prospect_status(row_idx, status=Status.REPLIED, notes_append=f"reply: {snippet}")
+        update_status(row_idx, status=Status.SENT)
         updated += 1
+        typer.echo(f"  sent  -> {pid}")
+    typer.echo(f"Updated {updated} rows.")
 
-    set_last_reply_sync(datetime.now(timezone.utc))
-    typer.echo(f"Updated {updated} rows from {len(messages)} inbound messages.")
+
+@app.command()
+def skip(
+    place_ids: list[str] = typer.Argument(..., help="One or more place_ids to skip."),
+    reason: str = typer.Option("", help="Optional note written to the row."),
+) -> None:
+    """Mark rows as skipped so they won't be picked up by `prepare` again."""
+    updated = 0
+    for pid in place_ids:
+        row_idx = find_row_by_place_id(pid)
+        if not row_idx:
+            typer.echo(f"  miss  -> {pid} (not in sheet)")
+            continue
+        update_status(row_idx, status=Status.SKIPPED, notes_append=reason)
+        updated += 1
+    typer.echo(f"Updated {updated} rows.")
 
 
 if __name__ == "__main__":

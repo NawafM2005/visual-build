@@ -1,8 +1,6 @@
 from enum import StrEnum
 
 PROSPECTS_TAB = "Prospects"
-SENT_LOG_TAB = "Sent log"
-META_TAB = "Meta"
 
 PROSPECT_COLUMNS: list[str] = [
     "place_id",
@@ -18,33 +16,19 @@ PROSPECT_COLUMNS: list[str] = [
     "discovered_at",
     "status",
     "last_action_at",
-    "message_sid",
+    "message_preview",
+    "sms_link",
     "notes",
 ]
-
-SENT_LOG_COLUMNS: list[str] = [
-    "timestamp",
-    "place_id",
-    "business_name",
-    "phone_e164",
-    "template_version",
-    "body",
-    "result",
-    "message_sid",
-    "error_code",
-    "idempotency_key",
-]
-
-META_KEY_LAST_REPLY_SYNC = "last_reply_sync_at"
 
 
 class Status(StrEnum):
     NEW = "new"
-    QUEUED = "queued"
+    READY = "ready"
     SENT = "sent"
-    FAILED = "failed"
     REPLIED = "replied"
     OPTED_OUT = "opted_out"
+    SKIPPED = "skipped"
 
 
 def col_index(column: str) -> int:
