@@ -8,6 +8,7 @@ import {
   getCustomCategories,
 } from "@/lib/db/queries";
 import DashboardClient from "@/components/DashboardClient";
+import MobileAppPromoModal from "@/components/MobileAppPromoModal";
 
 export const metadata = { title: "Generate" };
 
@@ -30,16 +31,19 @@ export default async function DashboardPage() {
   const hiddenOptionKeys = hiddenOptPairs.map((p) => `${p.categoryId}:${p.optionId}`);
 
   return (
-    <DashboardClient
-      initialProjects={projects}
-      initialProjectId={latestProject?.id ?? null}
-      initialOriginalUrl={latestProject?.originalUrl ?? null}
-      initialGenerations={initialGenerations}
-      hiddenCategoryIds={hiddenCatIds}
-      hiddenOptionKeys={hiddenOptionKeys}
-      customOptions={customOpts}
-      customCategories={customCats}
-      businessName={user.businessName}
-    />
+    <>
+      <DashboardClient
+        initialProjects={projects}
+        initialProjectId={latestProject?.id ?? null}
+        initialOriginalUrl={latestProject?.originalUrl ?? null}
+        initialGenerations={initialGenerations}
+        hiddenCategoryIds={hiddenCatIds}
+        hiddenOptionKeys={hiddenOptionKeys}
+        customOptions={customOpts}
+        customCategories={customCats}
+        businessName={user.businessName}
+      />
+      <MobileAppPromoModal />
+    </>
   );
 }

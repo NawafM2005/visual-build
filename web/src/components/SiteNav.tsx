@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState } from "react";
 import Link from "next/link";
 import { Menu, X } from "lucide-react";
+import AppStoreBadge from "@/components/AppStoreBadge";
 import { cn } from "@/lib/utils";
 
 const NAV_LINKS = [
@@ -27,7 +28,7 @@ export default function SiteNav() {
           <Image src="/logo.png" alt="VisualBuild" width={358} height={279} className="h-15 w-auto sm:h-16" />
         </Link>
 
-        <div className="hidden items-center gap-7 md:flex">
+        <div className="hidden items-center gap-5 md:flex lg:gap-7">
           {NAV_LINKS.map((l) => (
             <Link
               key={l.href}
@@ -37,6 +38,7 @@ export default function SiteNav() {
               {l.label}
             </Link>
           ))}
+          <AppStoreBadge variant="compact" />
           <Link
             href="/dashboard"
             className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-brand px-4 py-2 text-sm font-semibold text-brand-foreground transition hover:opacity-90"
@@ -89,6 +91,10 @@ export default function SiteNav() {
           >
             Open dashboard
           </Link>
+          <div className="mt-3 flex flex-col items-center gap-2 border-t border-border pt-3">
+            <p className="text-xs text-muted-foreground">Now on iOS</p>
+            <AppStoreBadge variant="badge" />
+          </div>
         </div>
       </div>
     </header>

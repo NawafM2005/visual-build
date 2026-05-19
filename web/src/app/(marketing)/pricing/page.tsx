@@ -6,10 +6,12 @@ import {
   LayoutGrid,
   MapPin,
   MessageCircle,
+  Smartphone,
   Sparkles,
   Wand2,
 } from "lucide-react";
 import type { ReactNode } from "react";
+import AppStoreBadge from "@/components/AppStoreBadge";
 import { PLAN, PRICING_FAQ } from "@/lib/pricing";
 
 export const metadata: Metadata = {
@@ -42,6 +44,21 @@ export default function PricingPage() {
             Flat monthly rate. Your whole team. Every category. No tiers to figure out,
             no add-ons to track — just visuals that close deals.
           </p>
+
+          <div className="mx-auto mt-8 flex max-w-2xl flex-col items-center gap-4 rounded-2xl border border-border bg-card p-5 sm:flex-row sm:gap-5 sm:p-6 sm:text-left">
+            <div className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
+              <Smartphone className="size-5" aria-hidden />
+            </div>
+            <div className="min-w-0 flex-1 text-center sm:text-left">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+                Included with every plan
+              </p>
+              <p className="mt-1 text-base font-semibold">
+                The VisualBuild iOS app is now on the App Store.
+              </p>
+            </div>
+            <AppStoreBadge variant="inline" className="shrink-0" />
+          </div>
         </div>
       </section>
 

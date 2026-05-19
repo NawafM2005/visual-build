@@ -1,3 +1,4 @@
+import AppStoreBanner from "@/components/AppStoreBanner";
 import SiteFooter from "@/components/SiteFooter";
 import SiteNav from "@/components/SiteNav";
 
@@ -8,6 +9,7 @@ export default function MarketingLayout({
 }) {
   return (
     <div className="flex min-h-dvh flex-col">
+      <AppStoreBanner />
       <SiteNav />
       <div className="flex flex-1 flex-col">{children}</div>
       <SiteFooter />

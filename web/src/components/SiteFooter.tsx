@@ -1,11 +1,12 @@
 import Image from "next/image";
 import Link from "next/link";
+import AppStoreBadge from "@/components/AppStoreBadge";
 import { CONTACT } from "@/lib/contact";
 
 export default function SiteFooter() {
   return (
     <footer className="border-t border-border bg-card">
-      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4 lg:px-8">
+      <div className="mx-auto grid max-w-6xl gap-10 px-4 py-12 sm:grid-cols-2 lg:grid-cols-5 lg:px-8">
         <div className="lg:col-span-2">
           <Image src="/logo.png" alt="VisualBuild" width={358} height={279} className="h-20 w-auto sm:h-24" />
           <p className="mt-4 max-w-sm text-sm text-muted-foreground">
@@ -48,6 +49,16 @@ export default function SiteFooter() {
             </li>
             <li>{CONTACT.hours}</li>
           </ul>
+        </div>
+
+        <div>
+          <h3 className="text-sm font-semibold">Get the app</h3>
+          <p className="mt-3 text-sm text-muted-foreground">
+            VisualBuild is on the App Store.
+          </p>
+          <div className="mt-3">
+            <AppStoreBadge variant="badge" />
+          </div>
         </div>
       </div>
 

@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
+import AppStoreBadge from "@/components/AppStoreBadge";
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
@@ -112,6 +113,19 @@ export default function LoginPage() {
           Contact us to get set up.
         </a>
       </p>
+
+      <div className="mt-8 flex flex-col items-center gap-3 rounded-2xl border border-border bg-card px-6 py-5">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+          New
+        </p>
+        <p className="text-center text-sm font-medium">
+          VisualBuild is on the App Store
+        </p>
+        <p className="text-center text-xs text-muted-foreground">
+          Get the iOS app for a faster experience on your phone.
+        </p>
+        <AppStoreBadge variant="badge" />
+      </div>
     </div>
   );
 }
