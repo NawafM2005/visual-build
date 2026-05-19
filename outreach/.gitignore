@@ -1,0 +1,16 @@
+# Local-only secrets and state
+.env
+.env.local
+*service-account*.json
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Cached API responses
+data/

@@ -58,3 +58,12 @@ next-env.d.ts
 play-store-service-account.json
 .claude/
 docs/app-store-assets-output/
+
+# outreach pipeline (Python, local-only)
+outreach/venv/
+outreach/.venv/
+outreach/data/
+outreach/**/__pycache__/
+outreach/**/*.egg-info/
+outreach/**/service-account*.json
+outreach/**/.pytest_cache/

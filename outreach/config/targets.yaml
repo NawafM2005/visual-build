@@ -1,0 +1,51 @@
+# Cities × trades to scrape. Edit this file to expand the outreach campaign.
+#
+# Each entry produces a Google Places "Text Search" query of the form:
+#   "<trade.query_term> in <city>"
+#
+# The `trade.key` is what gets stored in the sheet's `trade` column.
+# `trade.place_types` are the Google Places API `types` we accept during qualification.
+
+cities:
+  - Brampton, ON
+  - Toronto, ON
+  - Mississauga, ON
+  - Vaughan, ON
+  - Markham, ON
+  - Hamilton, ON
+  - Oakville, ON
+  - Burlington, ON
+
+trades:
+  - key: roofer
+    query_term: roofing contractor
+    place_types: [roofing_contractor, general_contractor]
+  - key: siding
+    query_term: siding contractor
+    place_types: [general_contractor]
+  - key: paver
+    query_term: interlock paver driveway contractor
+    place_types: [general_contractor]
+  - key: fencing
+    query_term: fence installation contractor
+    place_types: [general_contractor]
+  - key: deck
+    query_term: deck builder
+    place_types: [general_contractor]
+  - key: landscaping
+    query_term: landscaping company
+    place_types: [general_contractor]
+
+# Chains and franchises to always skip (case-insensitive substring match on business name).
+chain_blacklist:
+  - home depot
+  - lowes
+  - rona
+  - canadian tire
+  - costco
+  - ikea
+  - leon's
+  - the brick
+
+# Minimum review count to consider a listing "real". Set to 0 to disable.
+min_review_count: 5
