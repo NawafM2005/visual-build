@@ -114,18 +114,18 @@ Internal Testing.
 
 Test the whole flow on a fresh device:
 
-- [ ] Open the app → marketing homepage loads.
-- [ ] Tap **Try free** → /try → pick a photo OR enter address → generate.
-- [ ] Tap **Sign in** → log in with a real contractor account → land on
+- [X] Open the app → marketing homepage loads.
+- [X] Tap **Try free** → /try → pick a photo OR enter address → generate.
+- [X] Tap **Sign in** → log in with a real contractor account → land on
   dashboard.
-- [ ] Pick a photo → category → generate → see before/after.
-- [ ] Open Projects → see the project you just made.
-- [ ] Tap **Download** → save image + PDF.
-- [ ] Tap **Share** → native share sheet → paste link in iMessage to
+- [X] Pick a photo → category → generate → see before/after.
+- [X] Open Projects → see the project you just made.
+- [X] Tap **Download** → save image + PDF.
+- [X] Tap **Share** → native share sheet → paste link in iMessage to
   yourself → opens in browser.
-- [ ] /categories → toggle a built-in → reload → still toggled.
-- [ ] Profile menu → Sign out → land on homepage.
-- [ ] Force-quit + reopen while signed in → straight to dashboard (no
+- [X] /categories → toggle a built-in → reload → still toggled.
+- [X] Profile menu → Sign out → land on homepage.
+- [X] Force-quit + reopen while signed in → straight to dashboard (no
   homepage flash).
 
 ---

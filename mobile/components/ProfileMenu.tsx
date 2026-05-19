@@ -10,6 +10,7 @@ import {
 } from "react-native";
 
 import { apiFetch } from "@/lib/api";
+import { openPrivacy } from "@/components/PrivacyFooterLink";
 import { supabase } from "@/lib/supabase";
 import type { GetUsageResponse } from "@shared/api-types";
 
@@ -118,6 +119,17 @@ export function ProfileMenu({ visible, onClose }: Props) {
               >
                 <Text className="text-base font-medium text-foreground">
                   Manage categories
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  onClose();
+                  openPrivacy();
+                }}
+                className="py-3 px-3 rounded-xl active:bg-muted"
+              >
+                <Text className="text-base font-medium text-foreground">
+                  Privacy policy
                 </Text>
               </Pressable>
               <View className="h-px bg-border my-1" />

@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 // Update this when the policy changes.
-const EFFECTIVE_DATE = "May 17, 2026";
+const EFFECTIVE_DATE = "May 19, 2026";
 
 function H2({ children }: { children: React.ReactNode }) {
   return (
@@ -165,21 +165,35 @@ export default function PrivacyPage() {
 
           <H2>5. Third parties we send data to</H2>
           <P>
-            We share data only with the service providers required to deliver
-            the product. Each is bound by its own privacy and security
-            commitments.
+            <strong>VisualBuild uses Google Gemini, operated by Google LLC,
+            as a third-party AI service to generate your before/after
+            images.</strong> When you tap Generate in the app, we send Gemini
+            your uploaded house photo, an optional reference image, and a
+            text prompt describing the desired change. Gemini returns the
+            generated image. We do not include your name, email, location,
+            or any account identifiers in that request, and the data is not
+            used to train any third-party AI model beyond fulfilling your
+            single request. Before your first generation, the app shows an
+            in-product disclosure naming Google Gemini and requires your
+            explicit consent to proceed.
+          </P>
+          <P>
+            Beyond Gemini, we share data only with the service providers
+            required to deliver the product. Each is bound by its own
+            privacy and security commitments.
           </P>
           <UL>
+            <li>
+              <strong>Google AI Studio (Gemini)</strong> — the third-party AI
+              service described above. Receives the house photo you upload,
+              an optional reference image, and a text prompt, and returns
+              the generated &ldquo;after&rdquo; image.
+              {" "}<a className="underline" href="https://policies.google.com/privacy">policies.google.com/privacy</a>
+            </li>
             <li>
               <strong>Supabase</strong> — authentication, storage for your
               photos, and our application database.
               {" "}<a className="underline" href="https://supabase.com/privacy">supabase.com/privacy</a>
-            </li>
-            <li>
-              <strong>Google AI Studio (Gemini)</strong> — receives the house
-              photo you upload, an optional reference image, and a text
-              prompt, and returns the generated &ldquo;after&rdquo; image.
-              {" "}<a className="underline" href="https://policies.google.com/privacy">policies.google.com/privacy</a>
             </li>
             <li>
               <strong>Google Maps Platform</strong> — receives the address

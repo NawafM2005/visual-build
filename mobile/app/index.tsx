@@ -12,6 +12,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { Logo } from "@/components/Logo";
+import { PrivacyFooterLink } from "@/components/PrivacyFooterLink";
 import { supabase } from "@/lib/supabase";
 import { CONTACT } from "@shared/config/contact";
 import { PLAN } from "@shared/config/pricing";
@@ -262,6 +263,7 @@ export default function Index() {
               {CONTACT.hours}
             </Text>
           </Pressable>
+          <PrivacyFooterLink className="py-2 mt-2" />
         </View>
       </ScrollView>
     </SafeAreaView>

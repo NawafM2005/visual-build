@@ -5,12 +5,18 @@ import { useEffect, useState } from "react";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AIConsentModal } from "@/components/AIConsentModal";
 import { CategoryPicker } from "@/components/CategoryPicker";
 import { GenerateButton } from "@/components/GenerateButton";
 import { HouseViewer } from "@/components/HouseViewer";
 import { Logo } from "@/components/Logo";
 import { PhotoSourceTabs } from "@/components/PhotoSourceTabs";
+import {
+  GenerateCaption,
+  PrivacyFooterLink,
+} from "@/components/PrivacyFooterLink";
 import { TryLockedPanel } from "@/components/TryLockedPanel";
+import { hasAcceptedAIConsent, recordAIConsent } from "@/lib/aiConsent";
 import type { CategoryId } from "@shared/categories";
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL!;
@@ -38,6 +44,7 @@ export default function TryScreen() {
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [outputDataUrl, setOutputDataUrl] = useState<string | null>(null);
+  const [consentVisible, setConsentVisible] = useState(false);
 
   useEffect(() => {
     AsyncStorage.getItem(COUNT_KEY).then((v) => {
@@ -117,6 +124,17 @@ export default function TryScreen() {
       return;
     }
 
+    // Apple guideline 5.1.2(i): obtain consent before sending data to
+    // the third-party AI (Google Gemini).
+    if (!(await hasAcceptedAIConsent())) {
+      setConsentVisible(true);
+      return;
+    }
+    await runGenerate();
+  }
+
+  async function runGenerate() {
+    if (!photo || !optionId) return;
     setBusy(true);
     setElapsed(0);
     try {
@@ -246,6 +264,7 @@ export default function TryScreen() {
             elapsed={elapsed}
             onPress={onGenerate}
           />
+          <GenerateCaption />
 
           <TryLockedPanel />
         </>
@@ -260,8 +279,21 @@ export default function TryScreen() {
             addressEndpoints={TRY_ADDRESS_ENDPOINTS}
           />
           <TryLockedPanel />
+          <View className="items-center mt-4 mb-2">
+            <PrivacyFooterLink />
+          </View>
         </ScrollView>
       )}
+
+      <AIConsentModal
+        visible={consentVisible}
+        onAccept={async () => {
+          setConsentVisible(false);
+          await recordAIConsent();
+          await runGenerate();
+        }}
+        onCancel={() => setConsentVisible(false)}
+      />
     </SafeAreaView>
   );
 }

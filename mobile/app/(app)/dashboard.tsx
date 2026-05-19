@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AIConsentModal } from "@/components/AIConsentModal";
 import { CategoryPicker } from "@/components/CategoryPicker";
 import { CleanupModal } from "@/components/CleanupModal";
 import {
@@ -22,9 +23,11 @@ import { GenerateButton } from "@/components/GenerateButton";
 import { GenerationStrip } from "@/components/GenerationStrip";
 import { HouseViewer } from "@/components/HouseViewer";
 import { PhotoSourceTabs } from "@/components/PhotoSourceTabs";
+import { GenerateCaption } from "@/components/PrivacyFooterLink";
 import { ProfileMenu } from "@/components/ProfileMenu";
 import { ProjectsSheet } from "@/components/ProjectsSheet";
 import { ShareActions } from "@/components/ShareActions";
+import { hasAcceptedAIConsent, recordAIConsent } from "@/lib/aiConsent";
 import { apiFetch } from "@/lib/api";
 import { useCategoriesData } from "@/lib/categoriesQuery";
 import {
@@ -83,6 +86,7 @@ export default function Dashboard() {
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [consentVisible, setConsentVisible] = useState(false);
 
   // Fetch generations for the loaded project (no-op until project is set).
   const generationsQuery = useProjectGenerations(project?.id ?? null);
@@ -184,6 +188,16 @@ export default function Dashboard() {
     if (mode === "builtin" && !optionId) return;
     if (mode === "custom" && customPrompt.text.trim().length < 8) return;
 
+    // Apple guideline 5.1.2(i): get explicit permission before sending
+    // user data to Google Gemini. Show the consent modal on first run.
+    if (!(await hasAcceptedAIConsent())) {
+      setConsentVisible(true);
+      return;
+    }
+    await runGenerate();
+  }
+
+  async function runGenerate() {
     setBusy(true);
     setElapsed(0);
     try {
@@ -463,6 +477,7 @@ export default function Dashboard() {
               elapsed={elapsed}
               onPress={onGenerate}
             />
+            <GenerateCaption />
           </>
         ) : null}
       </KeyboardAvoidingView>
@@ -504,6 +519,16 @@ export default function Dashboard() {
       <ProfileMenu
         visible={profileOpen}
         onClose={() => setProfileOpen(false)}
+      />
+
+      <AIConsentModal
+        visible={consentVisible}
+        onAccept={async () => {
+          setConsentVisible(false);
+          await recordAIConsent();
+          await runGenerate();
+        }}
+        onCancel={() => setConsentVisible(false)}
       />
     </SafeAreaView>
   );

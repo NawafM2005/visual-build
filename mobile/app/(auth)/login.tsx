@@ -12,6 +12,7 @@ import {
 } from "react-native";
 
 import { Logo } from "@/components/Logo";
+import { PrivacyFooterLink } from "@/components/PrivacyFooterLink";
 import { supabase } from "@/lib/supabase";
 
 export default function LoginScreen() {
@@ -139,6 +140,10 @@ export default function LoginScreen() {
         <Text className="text-xs text-neutral-400 mt-6 text-center">
           New here? Account creation is manual — contact us by phone.
         </Text>
+
+        <View className="items-center mt-6">
+          <PrivacyFooterLink />
+        </View>
       </ScrollView>
     </KeyboardAvoidingView>
   );

@@ -83,10 +83,15 @@ type Asset = {
   // and outputs at ~704×1520 natively. App Store iPhone 6.5"/6.7" slot
   // needs 1284×2778. Icon + splash skip this and keep native pixels.
   resizeTo?: { width: number; height: number };
+  // Optional subdirectory under OUTPUT_DIR. Used to keep the iPad
+  // variants separate from the iPhone screenshots.
+  outputSubdir?: string;
 };
 
 // Apple App Store iPhone 6.5"/6.7" portrait screenshot spec.
 const APP_STORE_SCREENSHOT = { width: 1284, height: 2778 } as const;
+// Apple App Store iPad 12.9"/13" portrait screenshot spec.
+const IPAD_SCREENSHOT = { width: 2064, height: 2752 } as const;
 
 const ASSETS: Asset[] = [
   // ── 01. App icon — simple house, split before/after ───────────────
@@ -513,6 +518,304 @@ Stickers / decoration:
 
 Editorial, feature-overview, distinct from every prior shot.`,
   },
+
+  // ─────────────────────────────────────────────────────────────────
+  // iPad variants — same content, different aspect ratio (3:4 portrait
+  // instead of ~9:19.5). iPad needs its own compositions because just
+  // upscaling the iPhone screenshots would either crop or stretch them
+  // badly. Each iPad variant uses the wider canvas to either bring the
+  // copy alongside the phone, or to stage more product alongside.
+  // Output goes to docs/app-store-assets-output/ipad/.
+  // ─────────────────────────────────────────────────────────────────
+
+  // ── iPad 01. Hero — side-by-side: phone left, type right ──────────
+  {
+    key: "ipad-screenshot-1-hero",
+    filename: "01-hero",
+    description: "iPad Hero — phone left, type stack right (side-by-side)",
+    resizeTo: IPAD_SCREENSHOT,
+    outputSubdir: "ipad",
+    prompt: `${THEME}
+
+Create a polished App Store-quality marketing screenshot for ${PRODUCT}
+sized for the Apple App Store iPad 13" PORTRAIT slot.
+
+Composition (SIDE-BY-SIDE — different from any iPhone shot, uses the
+wider iPad canvas to put the copy alongside the device):
+- Portrait orientation, EXACT canvas dimensions 2064×2752 pixels
+  (Apple App Store iPad 12.9"/13" portrait spec). Aspect ratio 3:4.
+- Background: flat solid pure white "#FFFFFF". NO gradient, NO glow.
+- Top 5% centred: small near-black "#252525" wordmark "VISUALBUILD"
+  in Geist Bold, all caps, generous letter-spacing, ~28pt.
+- Below the wordmark (~9% from top), centred: a small brand-blue
+  "#5558FF" pill chip with the text "NEW · 2026" in pure white
+  Geist Bold all caps inside.
+- LEFT half of the canvas (below the wordmark/chip zone): a single
+  photoreal iPhone 15 Pro mockup, tilted 8° clockwise, centred
+  vertically in the left column. Phone sits on a flat solid brand-blue
+  "#5558FF" hard-edged disc that's ~110% of phone height. Soft drop
+  shadow trailing at the tilt angle. Inside the phone screen: a
+  before/after split — left half suburban two-storey house with worn
+  dark asphalt roof, right half same house with new charcoal-black
+  metal-tile roof. White divider down centre. Small white "BEFORE"
+  pill in top-left of screen, small brand-blue "AFTER" pill in
+  top-right.
+- RIGHT half of the canvas (below the wordmark/chip zone):
+  • Massive Geist Bold headline in near-black "#252525", left-aligned,
+    very tight tracking (~ -2%), tight line-height (~0.95), wrapped
+    to exactly 3 lines:
+        Sell with
+        a picture,
+        not a pitch.
+  • Just below: Geist Regular subhead in muted grey "#717171",
+    left-aligned, ~32pt, wrap to 2 lines: "Photoreal before/after of
+    the customer's house, attached to every quote."
+  • Below that, a vertical stack of three small feature bullets — each
+    a brand-blue dot followed by Geist Bold near-black text + Geist
+    Regular grey context word. The three rows:
+        "30-SECOND RESULTS"   Generate
+        "ADDRESS LOOKUP"       Find by address
+        "BRANDED PDFs"          Share & ship
+
+ABSOLUTELY NO gradients, no glow, no second phone, no extra stickers.
+Premium, modern, restrained.`,
+  },
+
+  // ── iPad 02. Result — phone centred with floating swatches ────────
+  {
+    key: "ipad-screenshot-2-result",
+    filename: "02-result",
+    description: "iPad Result — phone centred with floating material chips around it",
+    resizeTo: IPAD_SCREENSHOT,
+    outputSubdir: "ipad",
+    prompt: `${THEME}
+
+Create a polished App Store marketing screenshot for ${PRODUCT} sized
+for the Apple App Store iPad 13" PORTRAIT slot.
+
+Composition (CENTRED PHONE + FLOATING MATERIAL CHIPS — exploits the
+wider iPad canvas to fan more chips around the device than the iPhone
+version could):
+- Portrait, EXACT 2064×2752 px (iPad 12.9"/13" spec, 3:4 aspect).
+- Background: flat warm off-white "#FAFAFA" uniform across the canvas.
+- Top 18% area, centred: bold Geist headline in near-black "#252525",
+  one line: "30 seconds. Done."
+- Just below: Geist Regular subhead in muted grey "#717171", one line,
+  centred: "Upload a photo, pick a material, send the visual."
+- Middle 65%: a photoreal iPhone 15 Pro mockup, tilted 12° clockwise,
+  perfectly centred horizontally. About 50% of canvas width. Flat
+  brand-blue "#5558FF" hard-edged solid circle behind the phone (~110%
+  of phone height in diameter, no glow). Subtle drop shadow.
+- Inside the phone: side-by-side before/after of a beige stucco
+  bungalow — left brown roof, right new charcoal-black metal-tile
+  roof, brand-blue "AFTER" pill on the right.
+- FIVE floating material swatch cards arranged around the phone
+  (more than the iPhone version which only had 3), exploiting the
+  extra horizontal real estate. Each card ~160×190 px: white
+  background, hairline "#E5E5E5" border, rounded corners, small drop
+  shadow, slight rotation (±5°). Each card shows a small material
+  texture sample at the top and a label at the bottom:
+    • upper-left of phone:  black asphalt shingle, "Black Asphalt"
+    • upper-right of phone: warm red metal tile, "Red Metal Tile"
+    • mid-left of phone:    grey concrete, "Concrete"
+    • mid-right of phone:   tan brick paver, "Brick Pavers"
+    • lower-left of phone:  natural stone, "Stone Pavers"
+- Two thin curved brand-blue arrows annotating from "Black Asphalt"
+  card and "Red Metal Tile" card toward the phone screen.
+- Bottom 6% centred: small Geist Bold near-black caption "Pick any
+  material. We render it on the customer's actual house."
+
+NO gradients, no glow, no second phone. Premium, modern, well-filled.`,
+  },
+
+  // ── iPad 03. Address — phone centred on map background ────────────
+  {
+    key: "ipad-screenshot-3-address",
+    filename: "03-address",
+    description: "iPad Address lookup — phone on flat-design map, three Street View tiles below",
+    resizeTo: IPAD_SCREENSHOT,
+    outputSubdir: "ipad",
+    prompt: `${THEME}
+
+Create a polished App Store marketing screenshot for ${PRODUCT} sized
+for the Apple App Store iPad 13" PORTRAIT slot.
+
+Composition (MAP-BACKGROUND + STREET-VIEW STRIP — exploits the wider
+canvas to show all three Street View candidate tiles in a big strip
+below the phone):
+- Portrait, EXACT 2064×2752 px (iPad 12.9"/13" spec, 3:4 aspect).
+- Background: a clean, abstract stylised flat-design map texture —
+  pale grey streets and softer pale-blue blocks of buildings on an
+  off-white base. A few road intersections accented in brand blue.
+  Subtle and decorative; NOT a Google Maps screenshot. Flat,
+  illustrated.
+- Top 16% centred: bold Geist headline in near-black "#252525", one
+  line: "No photo? Just the address."
+- Just below: Geist Regular subhead in muted grey, one line, centred:
+  "We pull Street View and pick the best angle automatically."
+- Middle 45%: a single photoreal iPhone 15 Pro mockup centred,
+  straight-on. Behind it: a flat white "#FFFFFF" rounded-rectangle
+  card (~115% the size of the phone, hairline border) so the phone
+  reads cleanly against the map.
+- Inside the phone: search field at top with the text "1600
+  Pennsylvania Avenue…"; below it a small autocomplete dropdown with
+  3 suggestions.
+- Bottom 28% of canvas: a LARGE 3-column horizontal strip of Street
+  View candidate tiles (much bigger than the iPhone version): each
+  tile ~580×640 px, rounded corners, hairline border, showing the
+  same suburban house from Left / Front / Right angles. The Front
+  tile is highlighted with a 4px brand-blue border. Below each tile,
+  a small caption: "Left", "Front", "Right" in Geist Bold near-black.
+- One brand-blue location pin sticker hovering to the upper-right of
+  the phone, ~120×150 px, with a soft drop shadow and a dashed
+  brand-blue line connecting it to the phone.
+
+NO gradients, no glow. Map background should feel like flat
+illustrated art, NOT a screenshot of a real map app.`,
+  },
+
+  // ── iPad 04. Custom prompt — split layout with bigger copy area ───
+  {
+    key: "ipad-screenshot-4-custom-prompt",
+    filename: "04-custom-prompt",
+    description: "iPad Custom prompt — diagonal split, phone right, sticky-note prompts left",
+    resizeTo: IPAD_SCREENSHOT,
+    outputSubdir: "ipad",
+    prompt: `${THEME}
+
+Create a polished App Store marketing screenshot for ${PRODUCT} sized
+for the Apple App Store iPad 13" PORTRAIT slot.
+
+Composition (DIAGONAL SPLIT — phone on right, sticky-note prompt
+samples on left, larger and more breathing room than the iPhone
+version):
+- Portrait, EXACT 2064×2752 px (iPad 12.9"/13" spec, 3:4 aspect).
+- Background: pure white "#FFFFFF" on the left half, flat brand-blue
+  "#5558FF" on the right half, divided by a HARD straight diagonal
+  edge running from roughly the top-right area down to the bottom-left
+  area. Sharp knife-cut seam — no fade, no gradient.
+- Top 20% spanning the full width: huge headline "Any material. Any
+  finish." in Geist Bold. The word "Any" reads in near-black on the
+  white side and the word "material." crosses over onto the brand-blue
+  side where it's in pure white. Headline straddles the diagonal seam.
+- Just below the headline (still spanning width): Geist Regular subhead
+  in near-black on the white side reading "Describe it — we render it."
+- LEFT half of the canvas (below the title zone): four sticky-note
+  style cards scattered freely, each containing an example prompt in
+  handwritten-feel near-black text. Each sticker ~360×220 px, white
+  background, soft drop shadow, rounded corners, slight rotation (±6°).
+  Examples to use (four examples since iPad has more room):
+    • "charcoal limestone with copper trim"
+    • "reclaimed barn-wood siding"
+    • "weathered terracotta tile"
+    • "matte black metal with brushed aluminium accents"
+  Plus one thin hand-drawn brand-blue arrow doodle from one of the
+  notes pointing toward the phone's text input.
+- RIGHT half / bottom 70%: a photoreal iPhone 15 Pro mockup, tilted
+  ~6° counter-clockwise, partially extending off the right edge of the
+  canvas (~10% bleed). Inside: the custom-prompt UI — multi-line text
+  input at the top with the text "matte black metal roof with subtle
+  weathering and slate-grey trim", below it a before/after of a
+  craftsman house showing the prompt rendered as a new dark metal
+  roof, brand-blue "Custom" pill badge on the after.
+
+NO gradient between the white and brand-blue halves — knife edge only.
+Editorial, distinctive.`,
+  },
+
+  // ── iPad 05. Share — phone with chat-bubble overlay ───────────────
+  {
+    key: "ipad-screenshot-5-share",
+    filename: "05-share",
+    description: "iPad Share — phone centred with iMessage chat bubbles around it",
+    resizeTo: IPAD_SCREENSHOT,
+    outputSubdir: "ipad",
+    prompt: `${THEME}
+
+Create a polished App Store marketing screenshot for ${PRODUCT} sized
+for the Apple App Store iPad 13" PORTRAIT slot.
+
+Composition (PHONE + CHAT OVERLAY — iPad version has more chat
+bubbles arrayed around the phone since there's more room):
+- Portrait, EXACT 2064×2752 px (iPad 12.9"/13" spec, 3:4 aspect).
+- Background: flat solid pale sage "#F4F7F5" uniform across the canvas.
+- Top 18% centred: bold Geist headline in near-black, one line: "Ship
+  with the quote."
+- Just below: Geist Regular subhead in muted grey, one line, centred:
+  "Branded PDF or shareable link, every time."
+- Middle 65%: a single photoreal iPhone 15 Pro mockup, straight-on,
+  centred horizontally. Inside the phone: the Download bottom-sheet
+  rising from the bottom, partially obscuring a dimmed before/after
+  dashboard behind it. The sheet has the title "Download" and two
+  large tappable rows: "Save image" with subtext "JPG of the after
+  photo to your Photos." and "Download PDF" with subtext "Branded
+  before/after, A4 landscape — opens the share sheet."
+- FOUR iMessage-style chat bubbles floating around the phone (more
+  than the iPhone version's two — exploits the wider canvas):
+    • Upper-left: light-grey received bubble, "Wow, that looks great!"
+    • Upper-right: green sent bubble "#34C759", "Sending the PDF now 📎"
+    • Lower-left: light-grey received bubble, "Can you do the
+      driveway too?"
+    • Lower-right: green sent bubble, "Already on it — give me 30s ✨"
+  All bubbles rounded, soft drop shadows, slight rotation (±4°).
+- A small white "PDF" file-icon sticker hovering near one of the
+  bubbles, rounded rectangle with a folded corner, "PDF" label.
+
+NO gradients, no glow. Conversational, distinctive.`,
+  },
+
+  // ── iPad 06. Power features — triptych, larger and richer ─────────
+  {
+    key: "ipad-screenshot-6-power",
+    filename: "06-power-features",
+    description: "iPad Power features — three larger fanned phones on brand band",
+    resizeTo: IPAD_SCREENSHOT,
+    outputSubdir: "ipad",
+    prompt: `${THEME}
+
+Create a polished App Store marketing screenshot for ${PRODUCT} sized
+for the Apple App Store iPad 13" PORTRAIT slot.
+
+Composition (THREE FANNED PHONES — iPad version makes the phones
+larger and the icon footer richer):
+- Portrait, EXACT 2064×2752 px (iPad 12.9"/13" spec, 3:4 aspect).
+- Background: pure white "#FFFFFF" with a thick flat brand-blue
+  "#5558FF" horizontal band running across the centre third of the
+  canvas (~35% of canvas height). Hard edges on the band, no fade.
+- Top 18%: bold Geist headline in near-black, centred, wrap to 2
+  lines: "Built for the whole crew."
+- Just below: Geist Regular subhead in muted grey, one line: "Track
+  usage, manage categories, and share every project."
+- Centre band area: three iPhone 15 Pro mockups in a row, fanned —
+  centre phone fully upright and slightly larger / closer; left phone
+  tilted ~12° counter-clockwise and slightly behind; right phone
+  tilted ~12° clockwise and slightly behind. Soft drop shadows.
+- Phone screens (left → centre → right):
+  • LEFT — Usage screen: big "47 / 150" stat, "generations this
+    month" subtitle, brand-blue progress bar at ~30%, three avatar
+    rows below with names + usage counts.
+  • CENTRE — Categories management: collapsible accordion list with
+    "Roof" expanded (thumbnail squares + toggle switches in the
+    on/brand-blue state), other rows collapsed.
+  • RIGHT — Projects sheet: vertical list of project rows with small
+    thumbnails of houses, project names ("401 Oak St", "Maple Ave",
+    "Riverside Dr"), generation counts, edit icons. "+ New" pill at
+    the top.
+- Bottom 18% (below the brand band): a row of FOUR centred icon+label
+  captions evenly spaced (iPad has more room than iPhone's three):
+    • bar-chart icon — "Usage" / "Monthly cap"
+    • stacked-tile icon — "Categories" / "Built-in + custom"
+    • folder icon — "Projects" / "Rename, share, delete"
+    • person-group icon — "Team" / "Unlimited members"
+  Icons near-black, primary labels Geist Bold near-black, secondary
+  labels Geist Regular muted grey.
+
+Decorative: one small brand-blue four-pointed star sticker next to the
+centre phone's top-right; two thin curved white lines on the brand
+band suggesting connection / orbit between the three phones.
+
+NO gradients. Editorial, feature-overview, premium.`,
+  },
 ];
 
 async function generateOne(
@@ -553,7 +856,11 @@ async function generateOne(
   }
 
   const rawBytes = Buffer.from(img.inlineData.data, "base64");
-  const path = resolve(OUTPUT_DIR, `${label}.png`);
+  const dir = asset.outputSubdir
+    ? resolve(OUTPUT_DIR, asset.outputSubdir)
+    : OUTPUT_DIR;
+  await mkdir(dir, { recursive: true });
+  const path = resolve(dir, `${label}.png`);
 
   // Gemini's image model has a fixed native output resolution
   // (~704×1520 for portrait 9:19.5) regardless of what we ask for in the
