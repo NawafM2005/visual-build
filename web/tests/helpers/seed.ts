@@ -80,7 +80,7 @@ export async function createTestGeneration(
     project_id: project.id,
     business_id: businessId,
     category_id: "roof",
-    option_id: "asphalt-black",
+    option_id: "charcoal-architectural",
     output_image_path: `seed/${businessId}/${id}.jpg`,
   });
   if (error) throw new Error(`createTestGeneration: ${error.message}`);

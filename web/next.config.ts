@@ -11,6 +11,19 @@ const nextConfig: NextConfig = {
 
   // LAN origin for mobile testing in dev — harmless in production.
   allowedDevOrigins: ["10.0.0.73"],
+
+  // Allow next/image optimization on Supabase Storage signed URLs (originals,
+  // generations, custom-option references) so we can drop `unoptimized` from
+  // <Image> elements that point at Supabase.
+  images: {
+    remotePatterns: [
+      {
+        protocol: "https",
+        hostname: "**.supabase.co",
+        pathname: "/storage/**",
+      },
+    ],
+  },
 };
 
 export default nextConfig;

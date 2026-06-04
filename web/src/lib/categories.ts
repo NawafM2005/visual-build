@@ -5,8 +5,14 @@
 export {
   PROMPT_LIBRARY_VERSION,
   CATEGORIES,
+  DEFAULT_VISIBLE_CATEGORIES,
   getOption,
   builtinReferenceDiskPath,
   builtinReferenceUrl,
 } from "@shared/categories";
-export type { CategoryId, Option, Category } from "@shared/categories";
+export type {
+  CategoryId,
+  Option,
+  Category,
+  CategoryScope,
+} from "@shared/categories";

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import {
+  Calculator,
   Check,
   Copy,
   FolderOpen,
@@ -12,6 +13,7 @@ import {
   Plus,
   RefreshCcw,
   Share2,
+  Sparkles,
   Trash2,
   Wand2,
   X,
@@ -19,9 +21,13 @@ import {
 import type { CleanedProject } from "@/components/AddressLookup";
 import { toast } from "sonner";
 import CleanupModal, { type CleanupPhase } from "@/components/CleanupModal";
+import EnhanceModal, { type EnhancePhase } from "@/components/EnhanceModal";
+import EstimateModal from "@/components/EstimateModal";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import DashboardConfigurator, { CUSTOM_PROMPT_CATEGORY_ID } from "@/components/DashboardConfigurator";
 import CustomPromptPanel from "@/components/CustomPromptPanel";
+import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
+import { useIsTouchDevice } from "@/lib/use-is-touch";
 import DownloadMenu, { type DownloadMode } from "@/components/DownloadMenu";
 import GenerateButton from "@/components/GenerateButton";
 import HouseViewer from "@/components/HouseViewer";
@@ -73,6 +79,8 @@ const GENERATE_TIMEOUT_MS = 115_000;
 const EXPECTED_GENERATION_MS = 25_000;
 const CLEANUP_TIMEOUT_MS = 115_000;
 const EXPECTED_CLEANUP_MS = 30_000;
+const ENHANCE_TIMEOUT_MS = 115_000;
+const EXPECTED_ENHANCE_MS = 30_000;
 
 type ApiResponse = {
   projectId: string;
@@ -225,6 +233,17 @@ export default function DashboardClient({
   const cleanupAbortRef = useRef<AbortController | null>(null);
   const isCleaning = cleanupPhase === "running" || cleanupPhase === "committing";
 
+  // ── Estimate ──────────────────────────────────────────────────────────
+  const [estimateOpen, setEstimateOpen] = useState(false);
+
+  // ── Enhance ───────────────────────────────────────────────────────────
+  const [enhancePhase, setEnhancePhase] = useState<EnhancePhase | null>(null);
+  const [enhancingElapsed, setEnhancingElapsed] = useState(0);
+  const [enhancedDataUrl, setEnhancedDataUrl] = useState<string | null>(null);
+  const [enhanceBeforeUrl, setEnhanceBeforeUrl] = useState<string | null>(null);
+  const enhanceAbortRef = useRef<AbortController | null>(null);
+  const isEnhancing = enhancePhase === "running" || enhancePhase === "committing";
+
   // ── Projects panel ─────────────────────────────────────────────────────
   const [showProjects, setShowProjects] = useState(false);
   const [loadingProjectId, setLoadingProjectId] = useState<string | null>(null);
@@ -243,6 +262,7 @@ export default function DashboardClient({
 
   // ── Image overlay ──────────────────────────────────────────────────────
   const [overlayImage, setOverlayImage] = useState<{ url: string; label: string } | null>(null);
+  const isTouchDevice = useIsTouchDevice();
 
   // ── Share ──────────────────────────────────────────────────────────────
   const [shareMap, setShareMap] = useState<Map<string, ShareState>>(() =>
@@ -275,8 +295,16 @@ export default function DashboardClient({
   }, [cleanupPhase]);
 
   useEffect(() => {
+    if (enhancePhase !== "running") { setEnhancingElapsed(0); return; }
+    const start = Date.now();
+    const id = setInterval(() => setEnhancingElapsed(Math.floor((Date.now() - start) / 1000)), 250);
+    return () => clearInterval(id);
+  }, [enhancePhase]);
+
+  useEffect(() => {
     return () => {
       cleanupAbortRef.current?.abort();
+      enhanceAbortRef.current?.abort();
     };
   }, []);
 
@@ -299,16 +327,34 @@ export default function DashboardClient({
     optionReady &&
     customPromptReady &&
     !isGenerating &&
-    !isCleaning;
+    !isCleaning &&
+    !isEnhancing;
+  // Cleanup/Enhance operate on the working photo (the upload itself), so they
+  // should appear both when nothing is being viewed AND when the user has
+  // clicked back to the "Original" pseudo-item in the generation strip — both
+  // mean the user is looking at the input photo, not a saved generated output.
+  const isViewingSavedGeneration =
+    !!viewingGenerationId && viewingGenerationId !== ORIGINAL_VIEW_ID;
   const canCleanup =
     (!!currentOriginalFile || !!currentProjectId) &&
     !isGenerating &&
     !isCleaning &&
-    !viewingGenerationId;
+    !isEnhancing &&
+    !isViewingSavedGeneration;
+  const canEnhance =
+    (!!currentOriginalFile || !!currentProjectId) &&
+    !isGenerating &&
+    !isCleaning &&
+    !isEnhancing &&
+    !isViewingSavedGeneration;
   const progressPct = Math.min(95, (elapsed * 1000 / EXPECTED_GENERATION_MS) * 100);
   const cleaningProgressPct = Math.min(
     95,
     (cleaningElapsed * 1000 / EXPECTED_CLEANUP_MS) * 100,
+  );
+  const enhancingProgressPct = Math.min(
+    95,
+    (enhancingElapsed * 1000 / EXPECTED_ENHANCE_MS) * 100,
   );
   const currentProject = projects.find((p) => p.id === currentProjectId) ?? null;
   const activeShare = viewingGenerationId ? shareMap.get(viewingGenerationId) : null;
@@ -364,6 +410,29 @@ export default function DashboardClient({
   function openCleanupModal() {
     if (!canCleanup) return;
     setCleanupBeforeUrl(currentOriginalUrl);
+    setCleanedDataUrl(null);
+    setCleanupPhase("intro");
+  }
+
+  // Called from PhotoSourcePanel when the user picks a Street View thumbnail.
+  // Mirrors the mobile UX: drop the raw image into the dashboard, then pop
+  // the CleanupModal in intro phase so the user can opt into cleanup with a
+  // single click ("Start cleanup") or dismiss to keep the raw shot.
+  function handleAddressPicked(file: File) {
+    if (currentOriginalUrl?.startsWith("blob:")) URL.revokeObjectURL(currentOriginalUrl);
+    const newUrl = URL.createObjectURL(file);
+    setCurrentOriginalFile(file);
+    setCurrentOriginalUrl(newUrl);
+    setCurrentProjectId(null);
+    setGenerations([]);
+    setViewingGenerationId(null);
+    setSelectedOption(null);
+    setCustomPromptText("");
+    setCustomPromptImage(null);
+    setError(null);
+    // Open the cleanup modal in intro phase using the new blob URL directly
+    // (state updates above won't be visible in this synchronous flow yet).
+    setCleanupBeforeUrl(newUrl);
     setCleanedDataUrl(null);
     setCleanupPhase("intro");
   }
@@ -482,6 +551,131 @@ export default function DashboardClient({
       toast.error(msg);
       // Leave the modal in preview so the user can retry the commit.
       setCleanupPhase("preview");
+    }
+  }
+
+  // ── Enhance handlers ──────────────────────────────────────────────────
+  function openEnhanceModal() {
+    if (!canEnhance) return;
+    setError(null);
+    setEnhancedDataUrl(null);
+    setEnhanceBeforeUrl(currentOriginalUrl);
+    setEnhancePhase("intro");
+  }
+
+  function closeEnhanceModal() {
+    enhanceAbortRef.current?.abort();
+    enhanceAbortRef.current = null;
+    setEnhancePhase(null);
+    setEnhancedDataUrl(null);
+    setEnhanceBeforeUrl(null);
+  }
+
+  async function startEnhance() {
+    if (!currentProjectId && !currentOriginalFile) return;
+    setError(null);
+    setEnhancePhase("running");
+
+    const controller = new AbortController();
+    enhanceAbortRef.current = controller;
+    const timeoutId = setTimeout(() => controller.abort(), ENHANCE_TIMEOUT_MS);
+
+    try {
+      const fd = new FormData();
+      if (currentProjectId) fd.append("projectId", currentProjectId);
+      else if (currentOriginalFile) fd.append("image", currentOriginalFile);
+
+      const res = await fetch("/api/enhance-image/preview", {
+        method: "POST",
+        body: fd,
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        let serverMsg = "";
+        let serverCode: string | undefined;
+        try {
+          const j = await res.json();
+          if (j?.error) serverMsg = j.error;
+          if (typeof j?.code === "string") serverCode = j.code;
+        } catch {}
+        throw new Error(friendlyError(res.status, serverMsg, serverCode));
+      }
+
+      const data = (await res.json()) as {
+        enhancedDataUrl: string;
+        beforeUrl: string | null;
+        usedBackupModel?: boolean;
+      };
+      setEnhancedDataUrl(data.enhancedDataUrl);
+      if (data.beforeUrl) setEnhanceBeforeUrl(data.beforeUrl);
+      setEnhancePhase("preview");
+      if (data.usedBackupModel) {
+        toast.info(
+          "Used backup model for enhance — Pro is busy right now. Quality may be slightly lower.",
+          { duration: 8000 },
+        );
+      }
+    } catch (err) {
+      const msg =
+        err instanceof Error && err.name === "AbortError"
+          ? "Enhance took too long — the image model may be overloaded. Try again in a moment."
+          : err instanceof TypeError
+          ? friendlyError(0, "")
+          : err instanceof Error
+          ? err.message
+          : "Enhance failed.";
+      setError(msg);
+      toast.error(msg);
+      setEnhancePhase(null);
+      setEnhancedDataUrl(null);
+      setEnhanceBeforeUrl(null);
+    } finally {
+      clearTimeout(timeoutId);
+      enhanceAbortRef.current = null;
+    }
+  }
+
+  async function commitEnhance() {
+    if (!enhancedDataUrl) return;
+    setEnhancePhase("committing");
+    setError(null);
+
+    try {
+      const blob = await (await fetch(enhancedDataUrl)).blob();
+      const enhancedFile = new File([blob], "enhanced.jpg", { type: "image/jpeg" });
+
+      const fd = new FormData();
+      fd.append("cleanedImage", enhancedFile);
+      if (currentProjectId) fd.append("projectId", currentProjectId);
+
+      const res = await fetch("/api/preprocess-image/commit", {
+        method: "POST",
+        body: fd,
+      });
+
+      if (!res.ok) {
+        let serverMsg = "";
+        let serverCode: string | undefined;
+        try {
+          const j = await res.json();
+          if (j?.error) serverMsg = j.error;
+          if (typeof j?.code === "string") serverCode = j.code;
+        } catch {}
+        throw new Error(friendlyError(res.status, serverMsg, serverCode));
+      }
+
+      const data = (await res.json()) as CleanedProject;
+      applyCleanedProject(data);
+      toast.success("Enhance complete!");
+      setEnhancePhase(null);
+      setEnhancedDataUrl(null);
+      setEnhanceBeforeUrl(null);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Couldn't save enhanced photo.";
+      setError(msg);
+      toast.error(msg);
+      setEnhancePhase("preview");
     }
   }
 
@@ -1051,7 +1245,7 @@ export default function DashboardClient({
               }
             />
           ) : (
-            <PhotoSourcePanel onFile={handleFile} onCleaned={applyCleanedProject} />
+            <PhotoSourcePanel onFile={handleFile} onAddressPicked={handleAddressPicked} />
           )}
 
           {/* Generating overlay (cleanup progress lives inside CleanupModal) */}
@@ -1091,8 +1285,12 @@ export default function DashboardClient({
                 "fixed z-50 flex flex-col overflow-hidden border-border bg-card shadow-xl",
                 // Mobile: full-width bottom sheet
                 "inset-x-0 bottom-0 max-h-[80vh] rounded-t-2xl border-t",
-                // Desktop+: left-anchored side panel
-                "lg:inset-y-0 lg:left-0 lg:bottom-auto lg:max-h-none lg:w-80 lg:rounded-none lg:rounded-r-2xl lg:border-r lg:border-t-0",
+                // Desktop+: left-anchored, full-height side panel so the
+                // inner list can actually scroll. (Was previously
+                // `lg:bottom-auto` + `lg:max-h-none` which left the wrapper
+                // unbounded vertically — projects just overflowed off-screen
+                // and the inner overflow-y-auto could never activate.)
+                "lg:inset-y-0 lg:left-0 lg:w-80 lg:rounded-none lg:rounded-r-2xl lg:border-r lg:border-t-0",
               )}
             >
               <div className="flex items-center justify-between border-b border-border px-4 py-3">
@@ -1114,7 +1312,7 @@ export default function DashboardClient({
                 <Plus className="size-4 shrink-0" aria-hidden />
                 New project
               </button>
-              <div className="flex-1 overflow-y-auto">
+              <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
                 {projects.length === 0 && (
                   <p className="px-4 py-6 text-center text-sm text-muted-foreground">
                     No saved projects yet.
@@ -1295,16 +1493,39 @@ export default function DashboardClient({
           <div className="hidden shrink-0 flex-wrap items-center gap-2 border-t border-border px-4 py-2 md:flex lg:px-5">
             {renderShareActions("md")}
             <div className="ml-auto flex items-center gap-2">
-              {!viewingGenerationId && (
+              {!isViewingSavedGeneration && (
+                <>
+                  <button
+                    type="button"
+                    onClick={openCleanupModal}
+                    disabled={!canCleanup}
+                    aria-label="Cleanup photo — remove trees and upscale"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-brand-foreground shadow-sm transition hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Wand2 className="size-4" aria-hidden />
+                    Cleanup
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openEnhanceModal}
+                    disabled={!canEnhance}
+                    aria-label="Enhance photo quality — sharpen and denoise without changing the scene"
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-brand bg-card px-3 py-1.5 text-sm font-semibold text-brand transition hover:bg-brand/10 active:bg-brand/15 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Sparkles className="size-4" aria-hidden />
+                    Enhance
+                  </button>
+                </>
+              )}
+              {viewingGenerationId && viewingGeneration?.category_id && (
                 <button
                   type="button"
-                  onClick={openCleanupModal}
-                  disabled={!canCleanup}
-                  aria-label="Cleanup photo — remove trees and upscale"
-                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-brand-foreground shadow-sm transition hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
+                  onClick={() => setEstimateOpen(true)}
+                  aria-label="Get a quote estimate for this generation"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg border border-brand bg-card px-3 py-1.5 text-sm font-semibold text-brand transition hover:bg-brand/10 active:bg-brand/15"
                 >
-                  <Wand2 className="size-4" aria-hidden />
-                  Cleanup
+                  <Calculator className="size-4" aria-hidden />
+                  Get estimate
                 </button>
               )}
               <label className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 px-2 text-sm text-muted-foreground hover:text-foreground">
@@ -1312,7 +1533,7 @@ export default function DashboardClient({
                   type="file"
                   accept="image/jpeg,image/png"
                   className="sr-only"
-                  disabled={isGenerating || isCleaning}
+                  disabled={isGenerating || isCleaning || isEnhancing}
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     if (f) handleFile(f);
@@ -1396,16 +1617,39 @@ export default function DashboardClient({
           {currentOriginalUrl && (
             <div className="flex flex-wrap items-center gap-1.5 md:hidden">
               {renderShareActions("sm")}
-              {!viewingGenerationId && (
+              {!isViewingSavedGeneration && (
+                <>
+                  <button
+                    type="button"
+                    onClick={openCleanupModal}
+                    disabled={!canCleanup}
+                    aria-label="Cleanup photo — remove trees and upscale"
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-brand px-2 py-1.5 text-xs font-semibold text-brand-foreground shadow-sm transition hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Wand2 className="size-3.5" aria-hidden />
+                    Cleanup
+                  </button>
+                  <button
+                    type="button"
+                    onClick={openEnhanceModal}
+                    disabled={!canEnhance}
+                    aria-label="Enhance photo quality — sharpen and denoise without changing the scene"
+                    className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-brand bg-card px-2 py-1.5 text-xs font-semibold text-brand transition hover:bg-brand/10 active:bg-brand/15 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <Sparkles className="size-3.5" aria-hidden />
+                    Enhance
+                  </button>
+                </>
+              )}
+              {viewingGenerationId && viewingGeneration?.category_id && (
                 <button
                   type="button"
-                  onClick={openCleanupModal}
-                  disabled={!canCleanup}
-                  aria-label="Cleanup photo — remove trees and upscale"
-                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg bg-brand px-2 py-1.5 text-xs font-semibold text-brand-foreground shadow-sm transition hover:opacity-90 active:opacity-80 disabled:cursor-not-allowed disabled:opacity-40"
+                  onClick={() => setEstimateOpen(true)}
+                  aria-label="Get a quote estimate for this generation"
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-brand bg-card px-2 py-1.5 text-xs font-semibold text-brand transition hover:bg-brand/10 active:bg-brand/15"
                 >
-                  <Wand2 className="size-3.5" aria-hidden />
-                  Cleanup
+                  <Calculator className="size-3.5" aria-hidden />
+                  Estimate
                 </button>
               )}
               <label className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-medium hover:bg-muted">
@@ -1413,7 +1657,7 @@ export default function DashboardClient({
                   type="file"
                   accept="image/jpeg,image/png"
                   className="sr-only"
-                  disabled={isGenerating || isCleaning}
+                  disabled={isGenerating || isCleaning || isEnhancing}
                   onChange={(e) => {
                     const f = e.target.files?.[0];
                     if (f) handleFile(f);
@@ -1440,6 +1684,27 @@ export default function DashboardClient({
         onReplace={commitCleanup}
         onKeep={closeCleanupModal}
         onCancel={closeCleanupModal}
+      />
+
+      {/* ── Estimate modal ───────────────────────────────────────────────── */}
+      <EstimateModal
+        open={estimateOpen}
+        generationId={viewingGenerationId}
+        onClose={() => setEstimateOpen(false)}
+      />
+
+      {/* ── Enhance modal ────────────────────────────────────────────────── */}
+      <EnhanceModal
+        open={enhancePhase !== null}
+        phase={enhancePhase ?? "intro"}
+        beforeUrl={enhanceBeforeUrl}
+        enhancedUrl={enhancedDataUrl}
+        elapsed={enhancingElapsed}
+        progressPct={enhancingProgressPct}
+        onStart={startEnhance}
+        onReplace={commitEnhance}
+        onKeep={closeEnhanceModal}
+        onCancel={closeEnhanceModal}
       />
 
       {/* ── Confirm dialogs ──────────────────────────────────────────────── */}
@@ -1484,14 +1749,37 @@ export default function DashboardClient({
               <X className="size-5" aria-hidden />
             </button>
           </div>
-          <button
-            type="button"
-            onClick={() => setOverlayImage(null)}
-            className="relative min-h-0 flex-1 p-4 w-full cursor-zoom-out"
-            aria-label="Close fullscreen"
-          >
-            <Image src={overlayImage.url} alt={overlayImage.label} fill unoptimized className="object-contain" />
-          </button>
+          {isTouchDevice ? (
+            <div className="relative min-h-0 w-full flex-1 overflow-hidden bg-background">
+              <TransformWrapper
+                doubleClick={{ mode: "toggle" }}
+                wheel={{ disabled: true }}
+                minScale={1}
+                maxScale={5}
+              >
+                <TransformComponent
+                  wrapperClass="!h-full !w-full"
+                  contentClass="!h-full !w-full"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={overlayImage.url}
+                    alt={overlayImage.label}
+                    className="h-full w-full object-contain"
+                  />
+                </TransformComponent>
+              </TransformWrapper>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setOverlayImage(null)}
+              className="relative min-h-0 flex-1 p-4 w-full cursor-zoom-out"
+              aria-label="Close fullscreen"
+            >
+              <Image src={overlayImage.url} alt={overlayImage.label} fill unoptimized className="object-contain" />
+            </button>
+          )}
         </div>
       )}
     </div>

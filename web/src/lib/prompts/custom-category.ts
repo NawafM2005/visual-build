@@ -19,7 +19,9 @@ export function buildCustomCategoryPrompt(i: CustomCategoryInputs): string {
 
   const scopeRules = `- Edit ONLY ${target}. This is the single subject of the edit; nothing outside it changes.
 - Do NOT modify ${preserve}, even when those elements sit directly adjacent to the target or share visual characteristics with it.
-- Do NOT modify the rest of the photo (walls, siding, doors, windows, roof, sky, ground) unless it is part of the target described above.`;
+- Do NOT modify the rest of the photo (walls, siding, doors, windows, roof, sky, ground) unless it is part of the target described above.
+- Do NOT add anything onto, near, or around ${target} that is not present in the original photo: no new objects, no new vegetation, no new furniture, no new decorations, no new signage, no new lighting fixtures, no new vehicles, no new people, no new pets. If it is not visible in the input, it MUST NOT appear in the output.
+- Do NOT add weathering, aging, dirt, wear, or atmospheric effects to the new material unless ${target} explicitly calls for them.`;
 
   const structureNote = `- Preserve the EXACT original outline, position, and footprint of ${target}. Do not extend, shrink, or reshape it.
 - The boundary between ${target} and the surrounding scene must stay in the exact same place as in the original.`;

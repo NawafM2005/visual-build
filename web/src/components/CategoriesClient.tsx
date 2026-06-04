@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import type { Category } from "@/lib/categories";
 import type { CustomOption, CustomCategory } from "@/lib/db/queries";
+import HiddenCategoriesSidebar from "@/components/HiddenCategoriesSidebar";
 
 type Props = {
   categories: Category[];
@@ -233,7 +234,7 @@ export default function CategoriesClient({
     return (
       <li
         key={opt.id}
-        className="flex items-center gap-3 rounded-xl border border-brand/20 bg-brand/5 p-2"
+        className="flex items-center gap-3 rounded-xl border border-border bg-background p-2"
       >
         <div className="relative size-11 shrink-0 overflow-hidden rounded-lg bg-muted">
           {opt.referenceImageUrl ? (
@@ -291,13 +292,17 @@ export default function CategoriesClient({
     );
   }
 
+  const visibleCustomCategories = customCategories.filter((c) => !c.isHidden);
+  const visibleBuiltins = categories.filter((c) => !hiddenCategories.has(c.id));
+
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto">
-      <div className="mx-auto w-full max-w-2xl px-3 py-4 sm:px-4 sm:py-6 md:px-6 md:py-8">
+    <div className="flex flex-1 overflow-hidden">
+      <div className="flex-1 overflow-y-auto">
+        <div className="mx-auto w-full max-w-2xl px-3 pb-24 pt-4 sm:px-4 sm:py-6 md:px-6 md:py-8 lg:pb-8">
         <div className="mb-4">
           <h1 className="text-xl font-semibold tracking-tight">Categories</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Control what appears in the dashboard for your team.
+            Control what appears in the dashboard for your team. Hide categories to remove them from the dashboard — they&apos;ll move to the panel on the right and you can bring them back any time.
           </p>
         </div>
 
@@ -315,18 +320,19 @@ export default function CategoriesClient({
             </button>
           </div>
 
-          {customCategories.length === 0 ? (
+          {visibleCustomCategories.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
-              None yet. Add a custom category to extend the dashboard beyond the built-in five.
+              {customCategories.length === 0
+                ? "None yet. Add a custom category to extend the dashboard beyond the built-in five."
+                : "All custom categories hidden. Restore them from the panel on the right."}
             </p>
           ) : (
             <div className="flex flex-col gap-3">
-              {customCategories.map((cc) => {
+              {visibleCustomCategories.map((cc) => {
                 const myOpts = customOptions.filter((o) => o.customCategoryId === cc.id && o.isActive);
                 const isExpanded = expandedCategories.has(cc.id);
-                const catVisible = !cc.isHidden;
                 return (
-                  <div key={cc.id} className="overflow-hidden rounded-2xl border border-brand/30 bg-brand/[0.03]">
+                  <div key={cc.id} className="overflow-hidden rounded-2xl border border-border bg-card">
                     <div className="flex w-full items-center gap-3 px-4 py-3.5">
                       <button
                         type="button"
@@ -339,14 +345,6 @@ export default function CategoriesClient({
                             {cc.targetDescription}
                           </p>
                         </div>
-                        {!catVisible && (
-                          <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                            Hidden
-                          </span>
-                        )}
-                        <span className="shrink-0 rounded-full bg-brand/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-brand">
-                          Custom
-                        </span>
                         <ChevronDown
                           className={cn(
                             "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
@@ -355,11 +353,14 @@ export default function CategoriesClient({
                           aria-hidden
                         />
                       </button>
-                      <Toggle
-                        checked={catVisible}
-                        onChange={(v) => toggleCustomCategory(cc.id, v)}
-                        label={`${catVisible ? "Hide" : "Show"} ${cc.label} in dashboard`}
-                      />
+                      <button
+                        type="button"
+                        onClick={() => toggleCustomCategory(cc.id, false)}
+                        className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label={`Hide ${cc.label} from dashboard`}
+                      >
+                        Hide
+                      </button>
                       <button
                         type="button"
                         onClick={() => setCategoryModal({ open: true, mode: "edit", category: cc })}
@@ -399,7 +400,7 @@ export default function CategoriesClient({
                     </div>
 
                     {isExpanded && (
-                      <div className="border-t border-brand/20 bg-card/40 px-4 py-3">
+                      <div className="border-t border-border bg-background/40 px-4 py-3">
                         <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                           What to preserve
                         </p>
@@ -433,9 +434,13 @@ export default function CategoriesClient({
 
         {/* ── Built-in categories ───────────────────────────────────── */}
         <h2 className="mb-2 text-sm font-semibold tracking-tight">Built-in categories</h2>
+        {visibleBuiltins.length === 0 ? (
+          <p className="rounded-xl border border-dashed border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
+            All built-in categories hidden. Restore them from the panel on the right.
+          </p>
+        ) : (
         <div className="flex flex-col gap-3">
-          {categories.map((cat) => {
-            const catVisible = !hiddenCategories.has(cat.id);
+          {visibleBuiltins.map((cat) => {
             const catCustom = customOptions.filter((o) => o.categoryId === cat.id && o.isActive);
             const isExpanded = expandedCategories.has(cat.id);
             const hiddenOptCount = cat.options.filter((o) =>
@@ -461,11 +466,6 @@ export default function CategoriesClient({
                         {catCustom.length > 0 && ` · ${catCustom.length} custom`}
                       </p>
                     </div>
-                    {!catVisible && (
-                      <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                        Hidden
-                      </span>
-                    )}
                     <ChevronDown
                       className={cn(
                         "size-4 shrink-0 text-muted-foreground transition-transform duration-200",
@@ -475,15 +475,18 @@ export default function CategoriesClient({
                     />
                   </button>
 
-                  <Toggle
-                    checked={catVisible}
-                    onChange={(v) => toggleCategory(cat.id, v)}
-                    label={`${catVisible ? "Hide" : "Show"} ${cat.label} in dashboard`}
-                  />
+                  <button
+                    type="button"
+                    onClick={() => toggleCategory(cat.id, false)}
+                    className="inline-flex min-h-[36px] items-center gap-1.5 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted hover:text-foreground"
+                    aria-label={`Hide ${cat.label} from dashboard`}
+                  >
+                    Hide
+                  </button>
                 </div>
 
                 {isExpanded && (
-                  <div className={cn("border-t border-border px-4 py-3", !catVisible && "opacity-50")}>
+                  <div className="border-t border-border px-4 py-3">
                     <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                       Built-in options
                     </p>
@@ -537,6 +540,7 @@ export default function CategoriesClient({
             );
           })}
         </div>
+        )}
 
         {optionModal.open && (
           <CustomOptionModal
@@ -556,7 +560,15 @@ export default function CategoriesClient({
             onClose={() => setCategoryModal({ open: false })}
           />
         )}
+        </div>
       </div>
+
+      <HiddenCategoriesSidebar
+        hiddenBuiltinIds={hiddenCategories}
+        hiddenCustomCategories={customCategories.filter((c) => c.isHidden)}
+        onUnhideBuiltin={(id) => toggleCategory(id, true)}
+        onUnhideCustom={(id) => toggleCustomCategory(id, true)}
+      />
     </div>
   );
 }

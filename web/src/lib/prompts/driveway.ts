@@ -12,7 +12,9 @@ export function buildDrivewayPrompt(
   - A separate paver walkway / stoop / front-entry path that meets or overlaps the driveway. Even when this stone or paver section visually connects the driveway to the front door or front walkway, it is NOT part of the main driveway and must stay exactly as it is.
 - Do NOT modify walkways, footpaths, sidewalks, public roads, patios, pool decks, garden paths, stepping stones, or any other paved surface that is not the primary driveway, even when the materials look similar or directly abut the driveway.
 - Do NOT modify the lawn, garden beds, planters, retaining walls, curbs, or the road itself.
-- Do NOT modify the house, garage, walls, doors, windows, or roof.`;
+- Do NOT modify the house, garage, walls, doors, windows, or roof.
+- Do NOT add anything onto the driveway that was not in the original: no new vehicles, no new garbage cans, no new basketball hoops, no new toys, no new planters or pots, no new doormats or rugs. If the original driveway is empty, the new driveway is empty.
+- Do NOT add oil stains, tire marks, cracks, weathering, leaves, puddles, or any surface debris to the new material.`;
 
   const structureNote = `- Preserve the EXACT original driveway outline and footprint. Do not extend, shrink, reshape, or reroute the paved area.
 - The boundary between the driveway and the surrounding lawn / sidewalk / patio must stay in the exact same place as in the original.

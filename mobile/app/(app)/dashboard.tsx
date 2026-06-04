@@ -1,3 +1,4 @@
+import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
@@ -14,6 +15,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { AIConsentModal } from "@/components/AIConsentModal";
 import { CategoryPicker } from "@/components/CategoryPicker";
 import { CleanupModal } from "@/components/CleanupModal";
+import { EnhanceModal } from "@/components/EnhanceModal";
 import {
   CustomPromptPanel,
   type CustomPromptState,
@@ -36,7 +38,7 @@ import {
   type ProjectListItem,
 } from "@/lib/projectsQuery";
 import { supabase } from "@/lib/supabase";
-import type { CategoryId } from "@shared/categories";
+import { CATEGORIES, builtinReferenceUrl, type CategoryId } from "@shared/categories";
 import type { GenerateResponse } from "@shared/api-types";
 
 const API_BASE = process.env.EXPO_PUBLIC_API_BASE_URL!;
@@ -83,6 +85,7 @@ export default function Dashboard() {
   const [busy, setBusy] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [cleanupOpen, setCleanupOpen] = useState(false);
+  const [enhanceOpen, setEnhanceOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
@@ -102,6 +105,20 @@ export default function Dashboard() {
     const id = setInterval(() => setElapsed((e) => e + 1), 1000);
     return () => clearInterval(id);
   }, [busy]);
+
+  // Prefetch visible built-in option thumbnails for the active category so
+  // they paint instantly when the user scrolls the picker. Skips custom
+  // options (1h-signed URLs — prefetch would race the expiry).
+  useEffect(() => {
+    if (!categoryId) return;
+    const hidden = categoriesData.data?.hiddenOptionKeys;
+    const cat = CATEGORIES.find((c) => c.id === categoryId);
+    if (!cat) return;
+    const urls = cat.options
+      .filter((o) => !hidden?.has(`${cat.id}::${o.id}`))
+      .map((o) => builtinReferenceUrl(API_BASE, cat.id, o.id));
+    if (urls.length) Image.prefetch(urls).catch(() => {});
+  }, [categoryId, categoriesData.data?.hiddenOptionKeys]);
 
   // ── Photo picking ──
   async function pickFromLibrary() {
@@ -384,6 +401,19 @@ export default function Dashboard() {
               </Text>
             </Pressable>
             <Pressable
+              onPress={() => setEnhanceOpen(true)}
+              disabled={busy || !photo}
+              className={`px-3 py-1.5 rounded-lg ${
+                busy || !photo
+                  ? "bg-muted opacity-50"
+                  : "bg-muted active:opacity-80"
+              }`}
+            >
+              <Text className="text-xs font-medium text-foreground">
+                Enhance
+              </Text>
+            </Pressable>
+            <Pressable
               onPress={onChoosePhoto}
               disabled={busy}
               className="px-3 py-1.5 rounded-lg bg-muted active:opacity-80"
@@ -487,6 +517,23 @@ export default function Dashboard() {
         photoUri={photo?.uri ?? null}
         photoMimeType={photo?.mimeType ?? "image/jpeg"}
         onClose={() => setCleanupOpen(false)}
+        onCommitted={(out) => {
+          setProject({
+            id: out.projectId,
+            name: out.projectName || "Untitled",
+            originalUrl: out.originalUrl,
+          });
+          setPhoto(null);
+          setViewingId(null);
+          generationsQuery.refetch();
+        }}
+      />
+
+      <EnhanceModal
+        visible={enhanceOpen}
+        photoUri={photo?.uri ?? null}
+        photoMimeType={photo?.mimeType ?? "image/jpeg"}
+        onClose={() => setEnhanceOpen(false)}
         onCommitted={(out) => {
           setProject({
             id: out.projectId,

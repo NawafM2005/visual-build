@@ -10,14 +10,17 @@ import {
   getOption,
 } from "./categories";
 import { BUILT_IN_PROMPTS, buildCustomCategoryPrompt, buildFreeformPrompt } from "./prompts";
+import { generateImageEdit as openaiImageEdit } from "./openai-image";
 
-// Gemini image-editing models. Both env-overridable, both `.trim()`'d.
-// PRIMARY is what we hit first; BACKUP is used automatically when PRIMARY
-// returns a 503 / UNAVAILABLE / overloaded error. If both fail, the route's
-// existing 503 / MODEL_UNAVAILABLE response takes over.
-const PRIMARY_MODEL =
+// Image-editing pipeline — three-tier fallback:
+//   1. Gemini Pro     (PRIMARY)    — best quality when available
+//   2. OpenAI         (fallback)   — independent provider for capacity dips
+//   3. Gemini Flash   (last resort) — fastest, always responsive
+//
+// Both Gemini model IDs remain env-overridable for emergency swaps.
+const GEMINI_PRO_MODEL =
   process.env.GEMINI_IMAGE_MODEL?.trim() || "gemini-3-pro-image-preview";
-const BACKUP_MODEL =
+const GEMINI_FLASH_MODEL =
   process.env.GEMINI_BACKUP_IMAGE_MODEL?.trim() || "gemini-3.1-flash-image-preview";
 
 type GenContents = Parameters<GoogleGenAI["models"]["generateContent"]>[0]["contents"];
@@ -28,25 +31,73 @@ type FallbackOutput = {
   modelUsed: string;
 };
 
-// Capacity errors we can safely retry against the backup. NOT used for safety
-// blocks (no-image responses) — those are content/policy, not capacity, and
-// retrying just burns quota for the same answer.
-const CAPACITY_ERR_RE = /\b503\b|UNAVAILABLE|overloaded/i;
+// Capacity / transient errors we can safely retry on a different provider.
+// NOT used for safety blocks (no-image responses) — those are content/policy
+// and retrying just burns quota for the same answer.
+//
+// Network-layer failures ("fetch failed", ECONNRESET, ECONNREFUSED, ETIMEDOUT,
+// ENOTFOUND, EAI_AGAIN, socket hang up) are also retryable — they mean the
+// request never reached the provider's app layer, so a different provider may
+// still succeed.
+const CAPACITY_ERR_RE =
+  /\b5\d\d\b|UNAVAILABLE|overloaded|rate_limit|server_error|fetch failed|ECONNRESET|ECONNREFUSED|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up/i;
 
-// Per-attempt budget for the primary model. When Pro is overloaded the SDK
-// can hold the connection open well past the user-perceptible threshold; if
-// we let it run to the route's 110s deadline we never get a chance to try
-// the backup. 45s gives Pro a fair shot when it's slow-but-eventually-OK
-// (occasionally lands at 40-45s under load) and still leaves ~65s of the
-// route budget for the backup call (Flash typical 25-30s).
-const PRIMARY_ATTEMPT_TIMEOUT_MS = 45_000;
+// Per-attempt budgets. The route has a 110s hard deadline, so the sum of
+// these timeouts must stay under that.
+//   Gemini Pro (primary)  : 45s — fair shot for quality output under load
+//   OpenAI (fallback)     : 30s — kept tight so Flash always has budget left
+//   Gemini Flash (last)   : 30s — Flash can also stall on the network layer;
+//                                 cap it so a bad day doesn't leave the route
+//                                 pinned for 5+ minutes
+const GEMINI_PRO_PRIMARY_TIMEOUT_MS = 45_000;
+const OPENAI_FALLBACK_TIMEOUT_MS = 30_000;
+const GEMINI_FLASH_LAST_TIMEOUT_MS = 30_000;
+
+// Extract the text prompt and the first one or two inline images from a
+// Gemini-shaped `contents` payload so we can re-send them to OpenAI's
+// /v1/images/edits endpoint when Gemini is overloaded. The user image always
+// comes first; the optional reference image comes second (matches how the
+// callers build the parts array).
+function extractOpenAIInput(contents: GenContents):
+  | {
+      prompt: string;
+      userImage: { buffer: Buffer; mimeType: string };
+      referenceImage?: { buffer: Buffer; mimeType: string };
+    }
+  | null {
+  const items = Array.isArray(contents) ? contents : [contents];
+  let prompt = "";
+  const images: Array<{ buffer: Buffer; mimeType: string }> = [];
+  for (const item of items) {
+    if (!item || typeof item !== "object" || !("parts" in item) || !item.parts) continue;
+    for (const part of item.parts) {
+      if (typeof (part as { text?: string }).text === "string") {
+        prompt += (part as { text: string }).text + "\n";
+      }
+      const inline = (part as { inlineData?: { data?: string; mimeType?: string } }).inlineData;
+      if (inline?.data) {
+        images.push({
+          buffer: Buffer.from(inline.data, "base64"),
+          mimeType: inline.mimeType ?? "image/png",
+        });
+      }
+    }
+  }
+  prompt = prompt.trim();
+  if (!prompt || images.length === 0) return null;
+  return {
+    prompt,
+    userImage: images[0],
+    referenceImage: images[1],
+  };
+}
 
 async function generateContentWithFallback(
   ai: GoogleGenAI,
   args: { contents: GenContents; signal?: AbortSignal },
   logTag: string,
 ): Promise<FallbackOutput> {
-  async function runOnce(
+  async function runGemini(
     model: string,
     signal?: AbortSignal,
   ): Promise<{ data: string; mimeType: string }> {
@@ -69,42 +120,83 @@ async function generateContentWithFallback(
     );
   }
 
-  // Layer a per-attempt timeout on top of the route-level signal for the
-  // primary call. If primary times out OR returns 503/UNAVAILABLE, fall back.
-  const primaryTimeout = AbortSignal.timeout(PRIMARY_ATTEMPT_TIMEOUT_MS);
-  const primarySignal = args.signal
-    ? AbortSignal.any([args.signal, primaryTimeout])
-    : primaryTimeout;
+  async function runOpenAI(
+    signal?: AbortSignal,
+  ): Promise<{ data: string; mimeType: string }> {
+    const input = extractOpenAIInput(args.contents);
+    if (!input) throw new Error("Could not extract OpenAI input from contents payload");
+    const result = await openaiImageEdit({
+      prompt: input.prompt,
+      userImage: input.userImage,
+      referenceImage: input.referenceImage,
+      signal,
+    });
+    return {
+      data: result.buffer.toString("base64"),
+      mimeType: result.mimeType,
+    };
+  }
 
-  try {
-    const image = await runOnce(PRIMARY_MODEL, primarySignal);
-    return { image, usedBackupModel: false, modelUsed: PRIMARY_MODEL };
-  } catch (err) {
-    // Did the route-level signal abort? If so, the user disconnected or the
-    // outer 110s deadline fired — don't retry, propagate.
-    if (args.signal?.aborted) throw err;
-
+  function isRecoverable(err: unknown, perAttemptTimeout: AbortSignal): boolean {
+    if (args.signal?.aborted) return false; // route deadline / client disconnect → propagate
     const msg = err instanceof Error ? err.message : String(err);
     const name = err instanceof Error ? err.name : "";
     const isCapacityErr = CAPACITY_ERR_RE.test(msg);
-    // Primary attempt timed out without route signal firing → treat as a
-    // capacity-style failure and try backup. AbortError vs DOMException both
-    // surface here depending on Node/SDK version.
-    const isPrimaryTimeout =
-      primaryTimeout.aborted || name === "AbortError" || /aborted|timeout/i.test(msg);
-
-    const canFallback =
-      (isCapacityErr || isPrimaryTimeout) && BACKUP_MODEL !== PRIMARY_MODEL;
-    if (!canFallback) throw err;
-
-    console.log(
-      `[gemini] primary ${isPrimaryTimeout ? "timeout" : "503"} → backup ${BACKUP_MODEL} (${logTag})`,
-    );
-    // Backup uses the original route-level signal — it gets the full
-    // remaining budget (up to ~70s of the route's 110s deadline).
-    const image = await runOnce(BACKUP_MODEL, args.signal);
-    return { image, usedBackupModel: true, modelUsed: BACKUP_MODEL };
+    const isAttemptTimeout =
+      perAttemptTimeout.aborted || name === "AbortError" || /aborted|timeout/i.test(msg);
+    return isCapacityErr || isAttemptTimeout;
   }
+
+  // ── Tier 1: Gemini Pro (primary) ──────────────────────────────────────
+  const geminiProTimeout = AbortSignal.timeout(GEMINI_PRO_PRIMARY_TIMEOUT_MS);
+  const geminiProSignal = args.signal
+    ? AbortSignal.any([args.signal, geminiProTimeout])
+    : geminiProTimeout;
+  try {
+    const image = await runGemini(GEMINI_PRO_MODEL, geminiProSignal);
+    console.log(`[image-model] ${GEMINI_PRO_MODEL} ok (${logTag})`);
+    return { image, usedBackupModel: false, modelUsed: GEMINI_PRO_MODEL };
+  } catch (err) {
+    if (!isRecoverable(err, geminiProTimeout)) throw err;
+    const msg = err instanceof Error ? err.message : String(err);
+    console.log(
+      `[image-model] ${GEMINI_PRO_MODEL} failed (${msg.slice(0, 160)}) → trying openai (${logTag})`,
+    );
+    // fall through to OpenAI
+  }
+
+  // ── Tier 2: OpenAI gpt-image-1 (fallback) ─────────────────────────────
+  const openaiAvailable = !!process.env.OPENAI_API_KEY?.trim();
+  if (openaiAvailable) {
+    const openaiTimeout = AbortSignal.timeout(OPENAI_FALLBACK_TIMEOUT_MS);
+    const openaiSignal = args.signal
+      ? AbortSignal.any([args.signal, openaiTimeout])
+      : openaiTimeout;
+    try {
+      const image = await runOpenAI(openaiSignal);
+      console.log(`[image-model] openai/gpt-image-1 ok (${logTag})`);
+      return { image, usedBackupModel: true, modelUsed: "openai/gpt-image-1" };
+    } catch (err) {
+      if (!isRecoverable(err, openaiTimeout)) throw err;
+      const msg = err instanceof Error ? err.message : String(err);
+      console.log(
+        `[image-model] openai failed (${msg.slice(0, 160)}) → trying ${GEMINI_FLASH_MODEL} (${logTag})`,
+      );
+      // fall through to Gemini Flash
+    }
+  }
+
+  // ── Tier 3: Gemini Flash (last resort) ────────────────────────────────
+  if (GEMINI_FLASH_MODEL === GEMINI_PRO_MODEL) {
+    throw new Error("All image-edit models exhausted");
+  }
+  const flashTimeout = AbortSignal.timeout(GEMINI_FLASH_LAST_TIMEOUT_MS);
+  const flashSignal = args.signal
+    ? AbortSignal.any([args.signal, flashTimeout])
+    : flashTimeout;
+  const image = await runGemini(GEMINI_FLASH_MODEL, flashSignal);
+  console.log(`[image-model] ${GEMINI_FLASH_MODEL} ok (${logTag})`);
+  return { image, usedBackupModel: true, modelUsed: GEMINI_FLASH_MODEL };
 }
 
 export type GenerateEditInput = {
@@ -150,6 +242,69 @@ function refMimeFromPath(path: string): string {
   if (ext === "jpg" || ext === "jpeg") return "image/jpeg";
   if (ext === "webp") return "image/webp";
   return "application/octet-stream";
+}
+
+// Payload-size guardrails for every image we send to the model.
+//
+// The wire path through residential ISPs / TLS proxies tends to drop large
+// multipart/JSON bodies mid-upload (Undici surfaces this as
+// "TypeError: fetch failed" caused by ECONNRESET). Confirmed via
+// scripts/diag-network.ts: sending a 7 MB reference PNG resets the OpenAI
+// connection 100% of the time on this network, while a 164 KB JPEG version
+// of the same reference succeeds every time.
+//
+// These helpers apply to ALL inbound images regardless of source:
+//   - prepareReferenceForModel: built-in PNG swatches AND custom-option /
+//     custom-category JPEG/PNG uploads from users.
+//   - prepareUserImageForModel: the house photo (phone uploads can be 5–10
+//     MB).
+//
+// Reference images: 768×768 q85 is plenty — the model only needs to see the
+// material's color and texture, not pixel-perfect detail.
+//
+// User images: kept larger (2048×2048 q90) because the output resolution
+// tracks the input, and the user expects a high-res result they can hand to
+// a customer.
+
+const REF_TARGET_DIM = 768;
+const REF_JPEG_QUALITY = 85;
+const USER_IMG_MAX_DIM = 2048;
+const USER_IMG_MAX_BYTES = 2_500_000; // ~2.5 MB
+const USER_IMG_JPEG_QUALITY = 90;
+
+async function prepareReferenceForModel(
+  buffer: Buffer,
+): Promise<{ buffer: Buffer; mimeType: "image/jpeg" }> {
+  const out = await sharp(buffer)
+    .resize({ width: REF_TARGET_DIM, height: REF_TARGET_DIM, fit: "inside" })
+    .jpeg({ quality: REF_JPEG_QUALITY })
+    .toBuffer();
+  return { buffer: out, mimeType: "image/jpeg" };
+}
+
+// Pass-through when the photo is already small enough; resize+re-encode only
+// when it would push the payload past the wire-failure threshold.
+async function prepareUserImageForModel(
+  buffer: Buffer,
+  mimeType: string,
+): Promise<{ buffer: Buffer; mimeType: string }> {
+  if (buffer.length <= USER_IMG_MAX_BYTES) {
+    return { buffer, mimeType };
+  }
+  const meta = await sharp(buffer).metadata();
+  const longSide = Math.max(meta.width ?? 0, meta.height ?? 0);
+  const needsResize = longSide > USER_IMG_MAX_DIM;
+
+  let pipeline = sharp(buffer);
+  if (needsResize) {
+    pipeline = pipeline.resize({
+      width: USER_IMG_MAX_DIM,
+      height: USER_IMG_MAX_DIM,
+      fit: "inside",
+    });
+  }
+  const out = await pipeline.jpeg({ quality: USER_IMG_JPEG_QUALITY }).toBuffer();
+  return { buffer: out, mimeType: "image/jpeg" };
 }
 
 export async function generateEdit(
@@ -201,7 +356,36 @@ export async function generateEdit(
     logTag = `${input.categoryId}/${input.optionId}`;
   }
 
-  const meta = await sharp(input.userImageBuffer).metadata();
+  // Downscale the reference (built-in disk PNG, custom-option upload, or
+  // custom-category upload) before sending. Without this, OpenAI ECONNRESETs
+  // mid-upload and Gemini times out just receiving the payload. Confirmed by
+  // scripts/diag-network.ts.
+  if (refBuffer) {
+    const before = refBuffer.length;
+    const shrunk = await prepareReferenceForModel(refBuffer);
+    refBuffer = shrunk.buffer;
+    refMime = shrunk.mimeType;
+    if (before > shrunk.buffer.length * 1.5) {
+      console.log(
+        `[gemini] shrunk ref ${(before / 1024).toFixed(0)}KB → ${(shrunk.buffer.length / 1024).toFixed(0)}KB`,
+      );
+    }
+  }
+
+  // Same defensive cap for the user's house photo. Phone uploads can be
+  // 5–10 MB, which trips the same wire-failure mode.
+  const userBefore = input.userImageBuffer.length;
+  const preparedUser = await prepareUserImageForModel(
+    input.userImageBuffer,
+    input.mimeType,
+  );
+  if (userBefore > preparedUser.buffer.length * 1.5) {
+    console.log(
+      `[gemini] shrunk user image ${(userBefore / 1024).toFixed(0)}KB → ${(preparedUser.buffer.length / 1024).toFixed(0)}KB`,
+    );
+  }
+
+  const meta = await sharp(preparedUser.buffer).metadata();
   const width = meta.width ?? 0;
   const height = meta.height ?? 0;
 
@@ -240,8 +424,8 @@ export async function generateEdit(
     { text: prompt },
     {
       inlineData: {
-        mimeType: input.mimeType,
-        data: input.userImageBuffer.toString("base64"),
+        mimeType: preparedUser.mimeType,
+        data: preparedUser.buffer.toString("base64"),
       },
     },
   ];
@@ -367,6 +551,89 @@ export async function cleanupHousePhoto(
       signal,
     },
     "cleanup",
+  );
+
+  return {
+    imageBuffer: Buffer.from(image.data, "base64"),
+    mimeType: image.mimeType,
+    usedBackupModel,
+  };
+}
+
+// ──────────────────────────────────────────────────────────────────────────────
+// Enhance Quality
+// ──────────────────────────────────────────────────────────────────────────────
+// Same plumbing as cleanup, but the prompt is strictly a quality uplift:
+// sharpen, denoise, recover detail. NO scene changes. NO recompose. NO removal
+// of vegetation. NO addition of any element. The output must look like the
+// SAME photograph captured with a better camera/lens — not a re-render.
+
+const ENHANCE_PROMPT = `Treat the attached image as the same photograph. Your job is to OUTPUT A HIGHER-QUALITY VERSION OF THE SAME PHOTO — exactly the same scene, same framing, same composition, same content — but with markedly sharper detail, cleaner edges, lower noise, and richer micro-texture, as if the original were shot with a much better camera and lens.
+
+Treat this as pixel-faithful image enhancement, not a creative repaint:
+
+1. SHARPEN edges and micro-detail across the entire frame. Recover legible detail where the original is soft or motion-blurred. Edges should be crisp but never haloed or over-sharpened.
+
+2. DENOISE smoothly. Remove sensor noise, banding, and JPEG/compression artifacts without smearing texture or producing plasticky "AI-smoothed" surfaces.
+
+3. RECOVER true texture on surfaces that are present in the original — visible roof shingles, siding boards, brick courses, window mullions, door panels, driveway grain, paver joints, lawn blades, foliage detail. The textures must match the materials already in the photo; do not invent textures the image does not contain.
+
+4. CORRECT tonal range gently. Lift mid-tones, recover blown highlights and crushed shadows only where the original suggests them, keep colors faithful to the original (do not shift the color palette, do not warm or cool the scene, do not boost saturation beyond a tasteful natural look).
+
+5. PRESERVE the original photo's exact framing and composition. Same crop, same aspect ratio, same camera angle, same field of view, same horizon line, same vanishing points. The result must overlay onto the original pixel-for-pixel; only sharpness, detail, and noise have changed.
+
+PROHIBITED — zero tolerance:
+- DO NOT add, remove, move, or substitute any element of the scene. Every house, vehicle, tree, plant, person, animal, sign, fence, light fixture, door, window, walkway, lawn, sky, cloud, and object in the original photo must remain in exactly the same position, at the same size, with the same identity in the result.
+- DO NOT remove vegetation, even when it overlaps the house. (Cleanup mode does that — this is enhance only.)
+- DO NOT recolor any surface or repaint any material. Roofs, siding, doors, windows, driveways, lawns, skies, etc. keep their original colors.
+- DO NOT change weather, time of day, or lighting direction. Shadows must point the same way as in the original.
+- DO NOT crop, zoom, pan, or reframe. The output canvas matches the input canvas exactly.
+- DO NOT add atmospheric effects (sun rays, lens flare, fog, rain, bokeh, vignetting) that are not already in the input.
+- DO NOT stylize. No painterly look, no illustration, no HDR halos, no plastic skin, no over-saturated retouch.
+
+Output as a single photorealistic image at the same orientation, aspect ratio, and full resolution as the input. The result must read as a higher-resolution capture of the exact same moment.`;
+
+export async function enhancePhoto(
+  imageBuffer: Buffer,
+  // Kept for API stability; preUpscaleForCleanup normalizes to JPEG.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  _mimeType: string,
+  signal?: AbortSignal,
+): Promise<GenerateEditOutput> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    throw new Error("GEMINI_API_KEY is not set");
+  }
+
+  const { buffer: upscaledBuffer, mimeType: upscaledMime } =
+    await preUpscaleForCleanup(imageBuffer);
+
+  console.log(
+    `[gemini] prompt-library=${PROMPT_LIBRARY_VERSION} enhance upscaled=${upscaledBuffer.length}b`,
+  );
+
+  const ai = new GoogleGenAI({ apiKey });
+
+  const { image, usedBackupModel } = await generateContentWithFallback(
+    ai,
+    {
+      contents: [
+        {
+          role: "user",
+          parts: [
+            { text: ENHANCE_PROMPT },
+            {
+              inlineData: {
+                mimeType: upscaledMime,
+                data: upscaledBuffer.toString("base64"),
+              },
+            },
+          ],
+        },
+      ],
+      signal,
+    },
+    "enhance",
   );
 
   return {

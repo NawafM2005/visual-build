@@ -18,9 +18,10 @@ export const PLAN: Plan = {
   features: [
     "150 generations / month — shared across your whole team",
     "Direct founder support — request features, report bugs, get answers any time",
-    "All 5 built-in categories + Custom Prompt for anything else",
+    "21 built-in categories across exterior, outdoor & interior + Custom Prompt for anything else",
     "Find by Address — Street View pulls a photo when you don't have one",
     "AI Photo Cleanup auto-fixes messy photos before generating",
+    "Enhance — sharpens soft, low-res, or grainy photos before generating",
     "Custom material library — upload your own paver brands, shingle lines, doors",
     "Custom categories — add anything we don't ship built-in",
     "Unlimited team members on one account, usage rolls up to the business",

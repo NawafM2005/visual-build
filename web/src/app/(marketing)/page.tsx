@@ -16,16 +16,71 @@ import {
   ZoomIn,
 } from "lucide-react";
 import Configurator from "@/components/Configurator";
-import { CATEGORIES, type CategoryId } from "@/lib/categories";
+import { CATEGORIES, DEFAULT_VISIBLE_CATEGORIES, type CategoryId } from "@/lib/categories";
 import { PLAN } from "@/lib/pricing";
 import { cn } from "@/lib/utils";
 
+type DemoScene = "exterior" | "interior";
+
+const DEMO_SCENES: Record<
+  DemoScene,
+  {
+    sourceUrl: string;
+    categoryIds: CategoryId[];
+    defaultCategory: CategoryId;
+    defaultOption: string;
+  }
+> = {
+  exterior: {
+    sourceUrl: "/demo/original.jpg",
+    categoryIds: ["roof", "driveway"],
+    defaultCategory: "driveway",
+    defaultOption: "smooth-asphalt",
+  },
+  interior: {
+    sourceUrl: "/demo/interior-original.jpg",
+    categoryIds: ["kitchen-cabinets", "flooring"],
+    defaultCategory: "kitchen-cabinets",
+    defaultOption: "two-tone-navy-white",
+  },
+};
+
+// Default-visible categories grouped for the "Custom Categories" showcase.
+// Hardcoded because the marketing copy splits "outdoor backyard" out of the
+// data model's `scope.kind === "exterior"` bucket and we want the breadth
+// to read clearly to non-technical visitors.
+const BUILTIN_GROUPS: { label: string; ids: CategoryId[] }[] = [
+  {
+    label: "Exterior",
+    ids: ["roof", "driveway", "front-door", "garage-door", "windows", "siding", "exterior-paint"],
+  },
+  { label: "Outdoor", ids: ["patio"] },
+  { label: "Interior", ids: ["flooring", "kitchen-cabinets"] },
+];
+
+function categoryLabel(id: CategoryId): string {
+  return CATEGORIES.find((c) => c.id === id)?.label ?? id;
+}
+
 export default function HomePage() {
-  const [demoCategory, setDemoCategory] = useState<CategoryId>("driveway");
-  const [demoOption, setDemoOption] = useState<string | null>("asphalt");
+  const [demoScene, setDemoScene] = useState<DemoScene>("exterior");
+  const [demoCategory, setDemoCategory] = useState<CategoryId>(
+    DEMO_SCENES.exterior.defaultCategory,
+  );
+  const [demoOption, setDemoOption] = useState<string | null>(
+    DEMO_SCENES.exterior.defaultOption,
+  );
   const [overlay, setOverlay] = useState<{ url: string; label: string } | null>(null);
 
+  const scene = DEMO_SCENES[demoScene];
   const demoUrl = demoOption ? `/demo/${demoCategory}-${demoOption}.jpg` : null;
+
+  function switchScene(next: DemoScene) {
+    if (next === demoScene) return;
+    setDemoScene(next);
+    setDemoCategory(DEMO_SCENES[next].defaultCategory);
+    setDemoOption(DEMO_SCENES[next].defaultOption);
+  }
 
   return (
     <main className="flex flex-1 flex-col">
@@ -40,7 +95,7 @@ export default function HomePage() {
             Sell with a picture,<br className="hidden sm:block" /> not a pitch.
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground sm:text-xl">
-            Attach a photorealistic before/after of the customer&rsquo;s actual house to every quote.
+            Attach a photorealistic before/after of the customer&rsquo;s actual project — inside or out — to every quote.
             Upload a photo, pick a material, share the visual — in under 30 seconds.
           </p>
           <div className="mt-10 flex flex-col items-stretch justify-center gap-3 sm:flex-row">
@@ -66,7 +121,15 @@ export default function HomePage() {
         <div className="mx-auto max-w-4xl px-6 sm:px-8">
           <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-muted-foreground">
             <span className="font-medium text-foreground">Works for:</span>
-            {["Roofing", "Driveways", "Front Doors", "Garage Doors", "Windows"].map((t) => (
+            {[
+              "Roofing",
+              "Driveways",
+              "Siding",
+              "Patios",
+              "Kitchens",
+              "Flooring",
+              "Interior Walls",
+            ].map((t) => (
               <span key={t} className="flex items-center gap-1.5">
                 <span className="size-1.5 rounded-full bg-brand" />
                 {t}
@@ -125,8 +188,35 @@ export default function HomePage() {
               Try it right now.
             </h2>
             <p className="mt-3 text-base text-muted-foreground sm:text-lg">
-              Pick any material below and see the house update instantly.
+              Toggle between outdoor and indoor — pick any material and the project updates instantly.
             </p>
+          </div>
+
+          {/* Scene toggle */}
+          <div className="mb-6 flex justify-center">
+            <div
+              role="tablist"
+              aria-label="Choose demo scene"
+              className="inline-flex rounded-full border border-border bg-card p-0.5 text-sm shadow-sm"
+            >
+              {(["exterior", "interior"] as const).map((s) => (
+                <button
+                  key={s}
+                  type="button"
+                  role="tab"
+                  aria-selected={demoScene === s}
+                  onClick={() => switchScene(s)}
+                  className={cn(
+                    "inline-flex min-w-[7.5rem] items-center justify-center rounded-full px-4 py-1.5 font-medium transition",
+                    demoScene === s
+                      ? "bg-foreground text-background shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {s === "exterior" ? "Outdoor" : "Indoor"}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Before / After images side by side */}
@@ -134,12 +224,12 @@ export default function HomePage() {
             <div className="relative overflow-hidden rounded-2xl border border-border shadow-md">
               <button
                 type="button"
-                onClick={() => setOverlay({ url: "/demo/original.jpg", label: "Before" })}
+                onClick={() => setOverlay({ url: scene.sourceUrl, label: "Before" })}
                 className="group block w-full"
                 aria-label="Enlarge before image"
               >
                 <Image
-                  src="/demo/original.jpg"
+                  src={scene.sourceUrl}
                   alt="Before"
                   width={1200}
                   height={900}
@@ -159,7 +249,7 @@ export default function HomePage() {
                 aria-label="Enlarge after image"
               >
                 <Image
-                  src={demoUrl ?? "/demo/original.jpg"}
+                  src={demoUrl ?? scene.sourceUrl}
                   alt="After"
                   width={1200}
                   height={900}
@@ -183,7 +273,7 @@ export default function HomePage() {
               }}
               selectedOption={demoOption}
               onOptionChange={setDemoOption}
-              categoryIds={["roof", "driveway"]}
+              categoryIds={scene.categoryIds}
               layout="grid"
             />
           </div>
@@ -293,8 +383,143 @@ export default function HomePage() {
             </div>
           </div>
 
+          {/* ── Feature A.5 — Enhance ────────────────────────────────────── */}
+          {/* Mobile (< lg): original side-by-side layout — copy + small image card.
+              Desktop (lg+): copy centered on top, big image pair full width below. */}
+          <div className="mb-20 grid items-center gap-10 lg:hidden lg:grid-cols-[1fr_1.3fr] lg:gap-14">
+            <div className="order-1 lg:order-2">
+              <div className="overflow-hidden rounded-3xl border border-border bg-card p-2 shadow-md">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-muted">
+                    <Image
+                      src="/enhance/beforeEnhance.png"
+                      alt="House photo before enhance — heavily pixelated, low detail in brick and foliage"
+                      fill
+                      sizes="50vw"
+                      className="object-cover"
+                    />
+                    <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium shadow">
+                      Before
+                    </span>
+                  </div>
+                  <div className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-muted">
+                    <Image
+                      src="/enhance/afterEnhance.png"
+                      alt="House photo after enhance — sharp brick pavers, stone, and leaves recovered"
+                      fill
+                      sizes="50vw"
+                      className="object-cover"
+                    />
+                    <span className="absolute left-2 top-2 rounded-full bg-brand px-2.5 py-1 text-xs font-medium text-brand-foreground shadow">
+                      After
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="order-2 lg:order-1">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+                Enhance
+              </p>
+              <h3 className="text-2xl font-bold tracking-tight sm:text-3xl">
+                Soft photo? Sharpen it.
+              </h3>
+              <p className="mt-4 text-base text-muted-foreground sm:text-lg">
+                Customer sent a phone snap that&rsquo;s a little blurry, low-res, or
+                grainy? Enhance recovers fine detail, sharpens textures, and lifts
+                noise — without changing the scene. Every surface reads clearly
+                before you generate the after.
+              </p>
+              <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground ring-1 ring-border">
+                <Sparkles className="size-3.5 text-brand" aria-hidden />
+                One click · Soft → Sharp
+              </p>
+            </div>
+          </div>
+
+          <div className="mb-20 hidden lg:block">
+            <div className="mx-auto mb-8 max-w-2xl text-center">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+                Enhance
+              </p>
+              <h3 className="text-3xl font-bold tracking-tight">
+                Soft photo? Sharpen it.
+              </h3>
+              <p className="mt-4 text-lg text-muted-foreground">
+                Customer sent a phone snap that&rsquo;s a little blurry, low-res, or
+                grainy? Enhance recovers fine detail, sharpens textures, and lifts
+                noise — without changing the scene. Every surface reads clearly
+                before you generate the after.
+              </p>
+              <p className="mt-5 inline-flex items-center gap-2 rounded-full bg-card px-3 py-1.5 text-xs font-medium text-muted-foreground ring-1 ring-border">
+                <Sparkles className="size-3.5 text-brand" aria-hidden />
+                One click · Soft → Sharp
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-6">
+              <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-border bg-muted shadow-md">
+                <Image
+                  src="/enhance/beforeEnhance.png"
+                  alt="House photo before enhance — heavily pixelated, low detail in brick and foliage"
+                  fill
+                  sizes="50vw"
+                  className="object-cover"
+                />
+                <span className="absolute left-3 top-3 rounded-full bg-background/90 px-3 py-1 text-xs font-semibold shadow">
+                  Before
+                </span>
+              </div>
+              <div className="relative aspect-[4/3] overflow-hidden rounded-3xl border border-border bg-muted shadow-md">
+                <Image
+                  src="/enhance/afterEnhance.png"
+                  alt="House photo after enhance — sharp brick pavers, stone, and leaves recovered"
+                  fill
+                  sizes="50vw"
+                  className="object-cover"
+                />
+                <span className="absolute left-3 top-3 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-brand-foreground shadow">
+                  After
+                </span>
+              </div>
+            </div>
+          </div>
+
           {/* ── Feature B — Custom Prompt ────────────────────────────────── */}
-          <div className="mb-20 grid items-center gap-10 lg:grid-cols-[1fr_1.3fr] lg:gap-14">
+          {/* Mobile (< lg): original side-by-side layout — copy + small image card.
+              Desktop (lg+): copy centered on top, big image pair full width below. */}
+          <div className="mb-20 grid items-center gap-10 lg:hidden lg:grid-cols-[1fr_1.3fr] lg:gap-14">
+            <div className="order-1 lg:order-2">
+              <div className="overflow-hidden rounded-3xl border border-border bg-card p-2 shadow-md">
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted">
+                    <Image
+                      src="/customPrompt/beforeCustom.png"
+                      alt="House before custom prompt"
+                      fill
+                      sizes="50vw"
+                      className="object-cover"
+                    />
+                    <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium shadow">
+                      Before
+                    </span>
+                  </div>
+                  <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted">
+                    <Image
+                      src="/customPrompt/afterCustom.png"
+                      alt="House after custom prompt — typed material rendered onto the home"
+                      fill
+                      sizes="50vw"
+                      className="object-cover"
+                    />
+                    <span className="absolute left-2 top-2 rounded-full bg-brand px-2.5 py-1 text-xs font-medium text-brand-foreground shadow">
+                      After
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
             <div className="order-2 lg:order-1">
               <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-brand">
                 Custom Prompt
@@ -320,35 +545,57 @@ export default function HomePage() {
                 />
               </div>
             </div>
+          </div>
 
-            <div className="order-1 lg:order-2">
-              <div className="overflow-hidden rounded-3xl border border-border bg-card p-2 shadow-md">
-                <div className="grid grid-cols-2 gap-2">
-                  <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted">
-                    <Image
-                      src="/customPrompt/beforeCustom.png"
-                      alt="House before custom prompt"
-                      fill
-                      sizes="(max-width: 1024px) 50vw, 30vw"
-                      className="object-cover"
-                    />
-                    <span className="absolute left-2 top-2 rounded-full bg-background/90 px-2.5 py-1 text-xs font-medium shadow">
-                      Before
-                    </span>
-                  </div>
-                  <div className="relative aspect-[4/5] overflow-hidden rounded-2xl bg-muted">
-                    <Image
-                      src="/customPrompt/afterCustom.png"
-                      alt="House after custom prompt — typed material rendered onto the home"
-                      fill
-                      sizes="(max-width: 1024px) 50vw, 30vw"
-                      className="object-cover"
-                    />
-                    <span className="absolute left-2 top-2 rounded-full bg-brand px-2.5 py-1 text-xs font-medium text-brand-foreground shadow">
-                      After
-                    </span>
-                  </div>
-                </div>
+          <div className="mb-20 hidden lg:block">
+            <div className="mx-auto mb-8 max-w-2xl text-center">
+              <p className="mb-3 text-xs font-semibold uppercase tracking-[0.18em] text-brand">
+                Custom Prompt
+              </p>
+              <h3 className="text-3xl font-bold tracking-tight">
+                Describe any material. We&rsquo;ll render it.
+              </h3>
+              <p className="mt-4 text-lg text-muted-foreground">
+                Selling a finish we don&rsquo;t have in the catalog? Type it.
+                {" "}&ldquo;Charcoal limestone with copper trim,&rdquo;{" "}
+                &ldquo;reclaimed barn-wood siding,&rdquo;{" "}
+                &ldquo;rust-patina standing seam.&rdquo; Plain English. No preset needed.
+              </p>
+              <div className="mx-auto mt-6 flex max-w-md items-center gap-3 rounded-xl border border-border bg-card px-4 py-3 shadow-sm">
+                <Sparkles className="size-4 shrink-0 text-brand" aria-hidden />
+                <span className="flex-1 truncate text-left font-mono text-sm text-foreground">
+                  add a modern swimming pool
+                </span>
+                <CornerDownLeft
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-6">
+              <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border border-border bg-muted shadow-md">
+                <Image
+                  src="/customPrompt/beforeCustom.png"
+                  alt="House before custom prompt"
+                  fill
+                  sizes="50vw"
+                  className="object-cover"
+                />
+                <span className="absolute left-3 top-3 rounded-full bg-background/90 px-3 py-1 text-xs font-semibold shadow">
+                  Before
+                </span>
+              </div>
+              <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border border-border bg-muted shadow-md">
+                <Image
+                  src="/customPrompt/afterCustom.png"
+                  alt="House after custom prompt — typed material rendered onto the home"
+                  fill
+                  sizes="50vw"
+                  className="object-cover"
+                />
+                <span className="absolute left-3 top-3 rounded-full bg-brand px-3 py-1 text-xs font-semibold text-brand-foreground shadow">
+                  After
+                </span>
               </div>
             </div>
           </div>
@@ -447,21 +694,30 @@ export default function HomePage() {
             </div>
 
             <div className="rounded-3xl border border-dashed border-border bg-muted/20 p-6 sm:p-8">
-              <p className="mb-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-                Built-in
+              <p className="mb-4 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                Built-in · {DEFAULT_VISIBLE_CATEGORIES.length} default · {CATEGORIES.length} total
               </p>
-              <div className="mb-6 flex flex-wrap gap-2">
-                {["Roof", "Driveway", "Front Door", "Garage Door", "Windows"].map(
-                  (c) => (
-                    <span
-                      key={c}
-                      className="rounded-full border border-border bg-card px-3.5 py-1.5 text-sm font-medium text-foreground"
-                    >
-                      {c}
-                    </span>
-                  ),
-                )}
+
+              <div className="mb-6 space-y-3">
+                {BUILTIN_GROUPS.map((group) => (
+                  <div key={group.label}>
+                    <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
+                      {group.label}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {group.ids.map((id) => (
+                        <span
+                          key={id}
+                          className="rounded-full border border-border bg-card px-3.5 py-1.5 text-sm font-medium text-foreground"
+                        >
+                          {categoryLabel(id)}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
               </div>
+
               <p className="mb-3 text-xs font-medium uppercase tracking-wider text-brand">
                 Yours
               </p>
@@ -479,7 +735,7 @@ export default function HomePage() {
                 )}
               </div>
               <p className="mt-6 text-center text-sm text-muted-foreground">
-                5 built-in · everything else is yours.
+                {CATEGORIES.length} built-in spanning exterior, outdoor &amp; interior · everything else is yours.
               </p>
             </div>
           </div>
@@ -541,7 +797,7 @@ export default function HomePage() {
               <p className="mt-4 text-base text-muted-foreground sm:text-lg">
                 ${PLAN.monthly}/month covers your whole team:{" "}
                 {PLAN.generations} generations, every category, custom prompts,
-                address search, and cleanup baked in.
+                address search, cleanup, and enhance baked in.
               </p>
               <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row">
                 <Link

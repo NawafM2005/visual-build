@@ -11,7 +11,7 @@ export function cn(...inputs: ClassValue[]) {
 // timeout in web/src/lib/gemini.ts: primary aborts at 45s, backup runs
 // until completion.
 export function loadingCopy(
-  action: "Generating" | "Cleaning up",
+  action: "Generating" | "Cleaning up" | "Enhancing",
   elapsed: number,
 ): { headline: string; sub: string } {
   if (elapsed < 25) {

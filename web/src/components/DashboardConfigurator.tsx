@@ -2,9 +2,10 @@
 
 import Image from "next/image";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight } from "lucide-react";
 import { CATEGORIES, type CategoryId } from "@/lib/categories";
 import { cn } from "@/lib/utils";
+import { getReferenceBlurDataURL } from "@/lib/reference-blur";
 import type { CustomOption, CustomCategory } from "@/lib/db/queries";
 
 // Synthetic top-level category id used when the user picks the freeform
@@ -17,6 +18,7 @@ type MergedOption = {
   label: string;
   isCustom: boolean;
   imageUrl: string;
+  blurDataURL?: string;
 };
 
 type CategoryTab = {
@@ -86,6 +88,7 @@ export default function DashboardConfigurator({
           label: opt.label,
           isCustom: false,
           imageUrl: `/api/reference/${builtInCategory.id}/${opt.id}`,
+          blurDataURL: getReferenceBlurDataURL(builtInCategory.id, opt.id),
         }))
     : [];
 
@@ -159,7 +162,7 @@ export default function DashboardConfigurator({
         >
           {visibleTabs.map((c) => (
             <option key={c.id} value={c.id}>
-              {c.kind === "freeform" ? "✨ Custom" : c.label}
+              {c.label}
             </option>
           ))}
         </select>
@@ -188,37 +191,26 @@ export default function DashboardConfigurator({
             role="tablist"
             aria-label="Categories"
           >
-            {visibleTabs
-              .filter((c) => c.kind !== "freeform")
-              .map((c) => {
-                const active = c.id === selectedCategory;
-                return (
-                  <button
-                    key={c.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={active}
-                    onClick={() => onCategoryChange(c.id)}
-                    className={cn(
-                      "shrink-0 cursor-pointer touch-manipulation whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition",
-                      active
-                        ? "border-brand text-foreground"
-                        : "border-transparent text-muted-foreground hover:text-foreground",
-                      c.kind === "custom-saved" && (active ? "" : "text-brand/80 hover:text-brand"),
-                    )}
-                  >
-                    <span className="inline-flex items-center gap-1.5">
-                      {c.kind === "custom-saved" && (
-                        <span
-                          className="inline-block size-1.5 rounded-full bg-brand"
-                          aria-label="custom category"
-                        />
-                      )}
-                      {c.label}
-                    </span>
-                  </button>
-                );
-              })}
+            {visibleTabs.map((c) => {
+              const active = c.id === selectedCategory;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => onCategoryChange(c.id)}
+                  className={cn(
+                    "shrink-0 cursor-pointer touch-manipulation whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition",
+                    active
+                      ? "border-brand text-foreground"
+                      : "border-transparent text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {c.label}
+                </button>
+              );
+            })}
           </div>
 
           {/* Left-edge fade */}
@@ -241,27 +233,6 @@ export default function DashboardConfigurator({
           )}
         </div>
 
-        {/* Pinned freeform "Custom" tab — sits OUTSIDE the scroll container */}
-        {(() => {
-          const active = selectedCategory === CUSTOM_PROMPT_CATEGORY_ID;
-          return (
-            <button
-              type="button"
-              role="tab"
-              aria-selected={active}
-              onClick={() => onCategoryChange(CUSTOM_PROMPT_CATEGORY_ID)}
-              className={cn(
-                "inline-flex shrink-0 cursor-pointer touch-manipulation items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm font-medium transition",
-                active
-                  ? "bg-brand text-brand-foreground shadow-sm"
-                  : "border border-brand/40 text-brand hover:bg-brand/10",
-              )}
-            >
-              <Sparkles className="size-3.5" aria-hidden />
-              Custom
-            </button>
-          );
-        })()}
       </div>
 
       {/* Options area — when freeform is active, render the slot DashboardClient
@@ -301,7 +272,17 @@ export default function DashboardConfigurator({
                     )}
                   >
                     <div className="relative aspect-square w-full overflow-hidden bg-muted">
-                      <Image src={opt.imageUrl} alt={opt.label} fill unoptimized className="object-cover" />
+                      <Image
+                        src={opt.imageUrl}
+                        alt={opt.label}
+                        fill
+                        loading="lazy"
+                        sizes="(max-width: 768px) 33vw, 200px"
+                        {...(opt.blurDataURL
+                          ? { placeholder: "blur" as const, blurDataURL: opt.blurDataURL }
+                          : {})}
+                        className="object-cover"
+                      />
                       {selected && (
                         <span className="absolute right-1 top-1 inline-flex size-4 items-center justify-center rounded-full bg-brand text-brand-foreground shadow">
                           <Check className="size-2.5" aria-hidden />
@@ -310,11 +291,6 @@ export default function DashboardConfigurator({
                     </div>
                     <div className="bg-card px-1.5 py-1">
                       <p className="truncate text-[11px] font-medium leading-tight">{opt.label}</p>
-                      {opt.isCustom && (
-                        <span className="text-[9px] font-semibold uppercase tracking-wide text-brand">
-                          Custom
-                        </span>
-                      )}
                     </div>
                   </button>
                 </li>
@@ -341,15 +317,20 @@ export default function DashboardConfigurator({
                     aria-pressed={selected}
                   >
                     <div className="relative aspect-square w-full overflow-hidden bg-muted">
-                      <Image src={opt.imageUrl} alt={opt.label} fill unoptimized className="object-cover" />
+                      <Image
+                        src={opt.imageUrl}
+                        alt={opt.label}
+                        fill
+                        loading="lazy"
+                        sizes="(min-width: 768px) 200px, 33vw"
+                        {...(opt.blurDataURL
+                          ? { placeholder: "blur" as const, blurDataURL: opt.blurDataURL }
+                          : {})}
+                        className="object-cover"
+                      />
                       {selected && (
                         <span className="absolute right-1.5 top-1.5 inline-flex size-5 items-center justify-center rounded-full bg-brand text-brand-foreground shadow">
                           <Check className="size-3" aria-hidden />
-                        </span>
-                      )}
-                      {opt.isCustom && (
-                        <span className="absolute left-1.5 top-1.5 rounded-full bg-brand px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-brand-foreground shadow">
-                          Custom
                         </span>
                       )}
                     </div>

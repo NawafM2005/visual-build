@@ -1,5 +1,6 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { getCachedSignedUrl } from "@/lib/db/signed-url-cache";
 
 export type CustomOption = {
   id: string;
@@ -45,7 +46,9 @@ export type GenerationRecord = {
   shareViewCount: number | null;
 };
 
-const SIGNED_URL_TTL = 3600; // 1 hour
+// Note: the actual signed-URL lifetime used at sign time lives inside
+// signed-url-cache.ts. This module just hands paths to the cache helper.
+// (Kept as a label so older diffs reading this file have context.)
 
 // First day of the current UTC month (offsetMonths=-1 → previous month, etc.) as YYYY-MM-DD.
 function monthStartIso(offsetMonths = 0): string {
@@ -96,11 +99,9 @@ export async function getRecentProjects(
 
   return Promise.all(
     projects.map(async (p) => {
-      const [{ data: urlData }, { count }] = await Promise.all([
+      const [originalUrl, { count }] = await Promise.all([
         // Admin client bypasses storage RLS — reliable for server-side signed URLs
-        admin.storage
-          .from("house-photos")
-          .createSignedUrl(p.original_image_path, SIGNED_URL_TTL),
+        getCachedSignedUrl(admin, "house-photos", p.original_image_path),
         supabase
           .from("generations")
           .select("id", { count: "exact", head: true })
@@ -110,7 +111,7 @@ export async function getRecentProjects(
       return {
         id: p.id,
         name: p.name,
-        originalUrl: urlData?.signedUrl ?? "",
+        originalUrl,
         generationCount: count ?? 0,
         creatorLabel: p.created_by ? labelMap.get(p.created_by) ?? null : null,
         created_at: p.created_at,
@@ -151,9 +152,7 @@ export async function getProjectGenerations(
 
   return Promise.all(
     generations.map(async (g) => {
-      const { data: urlData } = await admin.storage
-        .from("generations")
-        .createSignedUrl(g.output_image_path, SIGNED_URL_TTL);
+      const outputUrl = await getCachedSignedUrl(admin, "generations", g.output_image_path);
 
       return {
         id: g.id,
@@ -162,7 +161,7 @@ export async function getProjectGenerations(
         option_id: g.option_id,
         custom_option_id: g.custom_option_id,
         custom_prompt_text: g.custom_prompt_text,
-        outputUrl: urlData?.signedUrl ?? "",
+        outputUrl,
         created_at: g.created_at,
         shareId: shareByGenId.get(g.id)?.id ?? null,
         shareViewCount: shareByGenId.get(g.id)?.viewCount ?? null,
@@ -358,9 +357,11 @@ export async function getCustomOptions(businessId: string): Promise<CustomOption
 
   return Promise.all(
     data.map(async (row) => {
-      const { data: urlData } = await admin.storage
-        .from("custom-references")
-        .createSignedUrl(row.reference_image_path, SIGNED_URL_TTL);
+      const referenceImageUrl = await getCachedSignedUrl(
+        admin,
+        "custom-references",
+        row.reference_image_path as string,
+      );
 
       return {
         id: row.id as string,
@@ -369,7 +370,7 @@ export async function getCustomOptions(businessId: string): Promise<CustomOption
         label: row.label as string,
         description: (row.description ?? null) as string | null,
         referenceImagePath: row.reference_image_path as string,
-        referenceImageUrl: urlData?.signedUrl ?? "",
+        referenceImageUrl,
         isActive: row.is_active as boolean,
         created_at: row.created_at as string,
       };
