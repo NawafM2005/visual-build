@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { ImageUp, MapPin } from "lucide-react";
-import AddressLookup, { type CleanedProject } from "@/components/AddressLookup";
+import AddressLookup from "@/components/AddressLookup";
 import ImageUploader from "@/components/ImageUploader";
 import { cn } from "@/lib/utils";
 
@@ -10,11 +10,14 @@ type Source = "upload" | "address";
 
 type Props = {
   onFile: (file: File) => void;
-  onCleaned: (payload: CleanedProject) => void;
+  // Called when a Street View thumbnail is picked. Parent decides whether to
+  // run cleanup (we surface a CleanupModal asking the user) — no auto-cleanup
+  // here anymore.
+  onAddressPicked: (file: File) => void;
   className?: string;
 };
 
-export default function PhotoSourcePanel({ onFile, onCleaned, className }: Props) {
+export default function PhotoSourcePanel({ onFile, onAddressPicked, className }: Props) {
   const [source, setSource] = useState<Source>("upload");
 
   return (
@@ -42,7 +45,7 @@ export default function PhotoSourcePanel({ onFile, onCleaned, className }: Props
         {source === "upload" ? (
           <ImageUploader onFile={onFile} />
         ) : (
-          <AddressLookup onCleaned={onCleaned} />
+          <AddressLookup onPickedRaw={onAddressPicked} />
         )}
       </div>
     </div>

@@ -17,7 +17,7 @@ import { PLAN, PRICING_FAQ } from "@/lib/pricing";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "One flat monthly plan — 150 generations, your whole team, every category plus custom prompts, address search, and AI photo cleanup.",
+    "One flat monthly plan — 150 generations, your whole team, every category plus custom prompts, address search, AI photo cleanup, and enhance.",
   openGraph: {
     title: "VisualBuild Pricing — Simple Flat-Rate for Contractors",
     description:
@@ -170,6 +170,13 @@ export default function PricingPage() {
               >
                 Trees, neighbors, and clutter removed automatically. The cleanup
                 pass also runs every time you pull from Street View.
+              </IncludedRow>
+              <IncludedRow
+                icon={<Wand2 className="size-5" aria-hidden />}
+                title="Enhance"
+              >
+                Sharpens blurry, low-res, or grainy phone snaps before generating
+                — every surface reads clearly in the after photo.
               </IncludedRow>
               <IncludedRow
                 icon={<Sparkles className="size-5" aria-hidden />}

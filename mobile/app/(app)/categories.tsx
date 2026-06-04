@@ -10,10 +10,12 @@ import {
   Text,
   View,
 } from "react-native";
+// Switch is still used for per-option visibility inside expanded built-in cards.
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AddCustomCategoryModal } from "@/components/AddCustomCategoryModal";
 import { AddCustomOptionModal } from "@/components/AddCustomOptionModal";
+import { HiddenCategoriesDrawer } from "@/components/HiddenCategoriesDrawer";
 import {
   useCategoriesData,
   useDeleteCustomCategory,
@@ -49,6 +51,7 @@ export default function CategoriesScreen() {
   const [addCatOpen, setAddCatOpen] = useState(false);
   const [addOptPreset, setAddOptPreset] = useState<AddOptionPreset>(null);
   const [addOptOpen, setAddOptOpen] = useState(false);
+  const [hiddenDrawerOpen, setHiddenDrawerOpen] = useState(false);
   // Accordion: which category id is expanded
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
@@ -119,6 +122,10 @@ export default function CategoriesScreen() {
     );
   }
 
+  const hiddenTotal =
+    data.hiddenCategoryIds.size +
+    data.customCategories.filter((c) => c.isHidden).length;
+
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top", "bottom"]}>
       <View className="flex-row items-center justify-between px-4 py-2 border-b border-border">
@@ -132,14 +139,13 @@ export default function CategoriesScreen() {
         <View className="w-12" />
       </View>
 
-      <ScrollView contentContainerClassName="px-4 py-4 pb-12 gap-3">
+      <ScrollView contentContainerClassName="px-4 py-4 pb-24 gap-3">
         {/* ── Built-in categories ── */}
         <Text className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
           Built-in
         </Text>
 
-        {CATEGORIES.map((cat) => {
-          const catHidden = data.hiddenCategoryIds.has(cat.id);
+        {CATEGORIES.filter((c) => !data.hiddenCategoryIds.has(c.id)).map((cat) => {
           const isExpanded = expanded.has(cat.id);
           const myCustomOpts = data.customOptions.filter(
             (o) => o.categoryId === cat.id,
@@ -165,6 +171,8 @@ export default function CategoriesScreen() {
                     contentFit="cover"
                     style={{ width: 40, height: 40 }}
                     transition={120}
+                    cachePolicy="memory-disk"
+                    recyclingKey={`cat:${cat.id}`}
                   />
                 </View>
                 <View className="flex-1">
@@ -180,31 +188,23 @@ export default function CategoriesScreen() {
                     {myCustomOpts.length > 0 ? ` · ${myCustomOpts.length} custom` : ""}
                   </Text>
                 </View>
-                {catHidden ? (
-                  <View className="bg-muted px-2 py-0.5 rounded-full mr-1">
-                    <Text className="text-[10px] font-medium text-muted-foreground">
-                      Hidden
-                    </Text>
-                  </View>
-                ) : null}
-                <Switch
-                  value={!catHidden}
-                  trackColor={{ true: "#5558FF" }}
-                  onValueChange={(showing) => {
-                    setCatHidden.mutate({ categoryId: cat.id, hidden: !showing });
-                  }}
-                />
+                <Pressable
+                  onPress={() =>
+                    setCatHidden.mutate({ categoryId: cat.id, hidden: true })
+                  }
+                  className="px-2.5 py-1 rounded-md border border-border bg-background active:bg-muted"
+                >
+                  <Text className="text-[11px] font-medium text-muted-foreground">
+                    Hide
+                  </Text>
+                </Pressable>
                 <Text className="text-xs text-muted-foreground ml-1">
                   {isExpanded ? "▴" : "▾"}
                 </Text>
               </Pressable>
 
               {isExpanded ? (
-                <View
-                  className={`border-t border-border px-3 py-3 ${
-                    catHidden ? "opacity-50" : ""
-                  }`}
-                >
+                <View className="border-t border-border px-3 py-3">
                   {cat.options.map((opt) => {
                     const key = `${cat.id}::${opt.id}`;
                     const hidden = data.hiddenOptionKeys.has(key);
@@ -224,6 +224,8 @@ export default function CategoriesScreen() {
                             contentFit="cover"
                             style={{ width: 40, height: 40 }}
                             transition={120}
+                            cachePolicy="memory-disk"
+                            recyclingKey={`opt:${cat.id}:${opt.id}`}
                           />
                         </View>
                         <Text
@@ -316,7 +318,9 @@ export default function CategoriesScreen() {
             </Text>
           </View>
         ) : (
-          data.customCategories.map((c) => {
+          data.customCategories
+            .filter((c) => !c.isHidden)
+            .map((c) => {
             const isExpanded = expanded.has(c.id);
             const opts = data.customOptions.filter(
               (o) => o.customCategoryId === c.id,
@@ -344,39 +348,31 @@ export default function CategoriesScreen() {
                       {c.targetDescription}
                     </Text>
                   </View>
-                  {c.isHidden ? (
-                    <View className="bg-muted px-2 py-0.5 rounded-full">
-                      <Text className="text-[10px] font-medium text-muted-foreground">
-                        Hidden
-                      </Text>
-                    </View>
-                  ) : null}
                   <View className="bg-brand/15 px-2 py-0.5 rounded-full">
                     <Text className="text-[10px] font-semibold text-brand">
                       Custom
                     </Text>
                   </View>
-                  <Switch
-                    value={!c.isHidden}
-                    trackColor={{ true: "#5558FF" }}
-                    onValueChange={(showing) => {
+                  <Pressable
+                    onPress={() =>
                       setCustomCatHidden.mutate({
                         customCategoryId: c.id,
-                        hidden: !showing,
-                      });
-                    }}
-                  />
+                        hidden: true,
+                      })
+                    }
+                    className="px-2.5 py-1 rounded-md border border-border bg-background active:bg-muted"
+                  >
+                    <Text className="text-[11px] font-medium text-muted-foreground">
+                      Hide
+                    </Text>
+                  </Pressable>
                   <Text className="text-xs text-muted-foreground">
                     {isExpanded ? "▴" : "▾"}
                   </Text>
                 </Pressable>
 
                 {isExpanded ? (
-                  <View
-                    className={`border-t border-brand/20 px-3 py-3 ${
-                      c.isHidden ? "opacity-50" : ""
-                    }`}
-                  >
+                  <View className="border-t border-brand/20 px-3 py-3">
                     <Text className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground mb-1">
                       What to preserve
                     </Text>
@@ -451,6 +447,36 @@ export default function CategoriesScreen() {
         onClose={() => setAddOptOpen(false)}
         presetParent={addOptPreset ?? undefined}
         customCategories={data.customCategories}
+      />
+
+      {/* Floating Hidden(N) pill + bottom-sheet drawer. Surfaces only the
+          items currently hidden so the main list stays focused. */}
+      {hiddenTotal > 0 ? (
+        <Pressable
+          onPress={() => setHiddenDrawerOpen(true)}
+          className="absolute bottom-5 right-5 px-4 py-2.5 rounded-full bg-card border border-border shadow-lg active:opacity-90 flex-row items-center gap-2"
+          accessibilityLabel={`Hidden categories (${hiddenTotal})`}
+        >
+          <Text className="text-sm font-semibold text-foreground">Hidden</Text>
+          <View className="bg-brand px-1.5 rounded-full min-w-[20px] items-center">
+            <Text className="text-[11px] font-bold text-brand-foreground tabular-nums">
+              {hiddenTotal}
+            </Text>
+          </View>
+        </Pressable>
+      ) : null}
+
+      <HiddenCategoriesDrawer
+        visible={hiddenDrawerOpen}
+        hiddenBuiltinIds={data.hiddenCategoryIds}
+        hiddenCustomCategories={data.customCategories.filter((c) => c.isHidden)}
+        onClose={() => setHiddenDrawerOpen(false)}
+        onShowBuiltin={(id) =>
+          setCatHidden.mutate({ categoryId: id, hidden: false })
+        }
+        onShowCustom={(id) =>
+          setCustomCatHidden.mutate({ customCategoryId: id, hidden: false })
+        }
       />
     </SafeAreaView>
   );

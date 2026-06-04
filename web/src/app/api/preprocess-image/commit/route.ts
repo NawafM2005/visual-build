@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { invalidateCachedSignedUrl } from "@/lib/db/signed-url-cache";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -143,6 +144,13 @@ export async function POST(req: Request) {
       await supabase.from("projects").delete().eq("id", projectId);
     }
     return NextResponse.json({ error: "Failed to save cleaned photo" }, { status: 502 });
+  }
+
+  // Overwrote the existing file — drop any cached signed URL so the next
+  // render signs a fresh one (browser then sees a different URL and
+  // re-downloads instead of serving stale-cached content).
+  if (!isNewProject) {
+    invalidateCachedSignedUrl("house-photos", originalPath);
   }
 
   if (isNewProject) {

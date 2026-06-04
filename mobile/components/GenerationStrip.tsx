@@ -58,6 +58,8 @@ export function GenerationStrip({
               source={{ uri: originalUrl }}
               contentFit="cover"
               style={{ width: 76, height: 56 }}
+              cachePolicy="memory-disk"
+              recyclingKey={originalUrl}
             />
             <View className="absolute bottom-0 left-0 right-0 bg-black/55 py-0.5">
               <Text className="text-[10px] font-medium text-white text-center">
@@ -82,6 +84,8 @@ export function GenerationStrip({
                 source={{ uri: g.outputUrl }}
                 contentFit="cover"
                 style={{ width: 76, height: 56 }}
+                cachePolicy="memory-disk"
+                recyclingKey={g.id}
               />
               <View className="absolute bottom-0 left-0 right-0 bg-black/55 py-0.5">
                 <Text

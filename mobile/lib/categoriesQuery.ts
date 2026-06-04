@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { Alert } from "react-native";
 
 import { apiFetch, type ApiError } from "./api";
@@ -108,6 +109,45 @@ async function fetchCategoriesData(): Promise<CategoriesData> {
 
 export function useCategoriesData() {
   return useQuery({ queryKey: CATEGORIES_QK, queryFn: fetchCategoriesData });
+}
+
+// Subscribe to postgres_changes on the four category-related tables. Any
+// insert/update/delete a teammate makes invalidates the shared cache, so the
+// active screen refetches and reflects the change within ~1 s. RLS scopes
+// delivery to the user's business — no client-side filter needed.
+//
+// Mount this once at the authed-group layout so the channel lives for the
+// duration of the session.
+export function useCategoriesRealtime() {
+  const qc = useQueryClient();
+  useEffect(() => {
+    const channel = supabase
+      .channel("categories-sync")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "hidden_categories" },
+        () => qc.invalidateQueries({ queryKey: CATEGORIES_QK }),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "hidden_options" },
+        () => qc.invalidateQueries({ queryKey: CATEGORIES_QK }),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "custom_categories" },
+        () => qc.invalidateQueries({ queryKey: CATEGORIES_QK }),
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "custom_options" },
+        () => qc.invalidateQueries({ queryKey: CATEGORIES_QK }),
+      )
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [qc]);
 }
 
 // Optimistic toggle: flips the switch in the cache immediately, rolls back

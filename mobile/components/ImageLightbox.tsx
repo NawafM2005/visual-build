@@ -37,6 +37,8 @@ export function ImageLightbox({ visible, uri, onClose }: Props) {
                 contentFit="contain"
                 style={{ flex: 1 }}
                 transition={120}
+                cachePolicy="memory-disk"
+                recyclingKey={uri}
               />
             ) : null}
           </View>

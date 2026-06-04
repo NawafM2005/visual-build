@@ -8,7 +8,9 @@ export function buildGarageDoorPrompt(
 - Do NOT modify windows on the house facade, including any small windows that sit above or beside the garage opening but are not embedded in the garage door itself.
 - Do NOT modify the surrounding garage trim, jamb, header, soffit, light fixtures, address numbers, or wall surface.
 - Do NOT modify the driveway, walkway, lawn, or roof.
-- If two garage doors are visible, apply the new material identically to both.`;
+- If two garage doors are visible, apply the new material identically to both.
+- Do NOT add any garage door accessory that is not in the original: no wreaths, no decorative signs, no sports decals, no nameplates, no exterior keypad housings, no flagpole brackets. If the original door is bare, the new door is bare.
+- Do NOT add weathering, dents, rust, scuffs, or aging effects to the new door surface.`;
 
   const structureNote = `- Preserve the EXACT original garage door outline, position, height, width, and panel rail layout. Do not enlarge, shrink, or reshape the door.
 - The garage opening itself, the trim around it, and the door's alignment within that opening must stay identical to the original.`;

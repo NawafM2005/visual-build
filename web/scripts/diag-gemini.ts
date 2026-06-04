@@ -143,7 +143,7 @@ async function probeGenerateEdit(imageBuffer: Buffer): Promise<ProbeResult> {
       userImageBuffer: imageBuffer,
       mimeType: "image/jpeg",
       categoryId: "roof",
-      optionId: "asphalt-black",
+      optionId: "charcoal-architectural",
     });
     return {
       name: `pipeline · generateEdit`,
@@ -216,7 +216,7 @@ async function main() {
   // ── Pipeline-level probes — exercise our actual route handlers' helpers,
   // so we see whether 45s primary timeout + Pro→Flash fallback works as
   // designed. These run against the route's 110s deadline (we mimic it here).
-  console.log("Probing pipeline: generateEdit(roof/asphalt-black)…");
+  console.log("Probing pipeline: generateEdit(roof/charcoal-architectural)…");
   results.push(await probeGenerateEdit(imageBuffer));
 
   console.log("Probing pipeline: cleanupHousePhoto…");

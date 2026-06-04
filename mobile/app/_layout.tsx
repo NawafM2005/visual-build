@@ -25,6 +25,10 @@ const queryClient = new QueryClient({
     queries: {
       retry: 1,
       refetchOnWindowFocus: false,
+      // 5 min — tab/screen switches don't refetch while data is fresh.
+      // Realtime channels invalidate on actual DB changes, so the staleness
+      // window only matters when realtime can't deliver (offline, etc.).
+      staleTime: 1000 * 60 * 5,
       // gcTime must be ≥ persist maxAge so hydrated queries aren't immediately
       // garbage-collected before TanStack Query treats them as still-valid.
       gcTime: 1000 * 60 * 60 * 24,
@@ -37,14 +41,18 @@ const queryPersister = createAsyncStoragePersister({
   key: "vb-rq-cache",
 });
 
-// Only persist the projects list — usage / generations / categories all
-// re-fetch cheaply and shouldn't burn AsyncStorage space on cold start.
+// Persist projects + categories + usage so cold start renders without a
+// network round-trip. Generations are project-scoped and refetched when a
+// project is opened, so they don't need to be on disk.
+const PERSISTED_KEYS = new Set(["projects", "categories-data", "usage"]);
 const persistOptions = {
   persister: queryPersister,
   maxAge: 1000 * 60 * 60 * 24, // 24h
   dehydrateOptions: {
     shouldDehydrateQuery: (q: { queryKey: readonly unknown[] }) =>
-      Array.isArray(q.queryKey) && q.queryKey[0] === "projects",
+      Array.isArray(q.queryKey) &&
+      typeof q.queryKey[0] === "string" &&
+      PERSISTED_KEYS.has(q.queryKey[0]),
   },
 };
 

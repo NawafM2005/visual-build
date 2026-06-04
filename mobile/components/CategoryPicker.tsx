@@ -185,6 +185,8 @@ export function CategoryPicker({
                         contentFit="cover"
                         style={{ width: 96, height: 96 }}
                         transition={120}
+                        cachePolicy="memory-disk"
+                        recyclingKey={`${activeCategoryRef.id}:${opt.id}`}
                       />
                     </View>
                     <View
@@ -232,6 +234,8 @@ export function CategoryPicker({
                       contentFit="cover"
                       style={{ width: 96, height: 96 }}
                       transition={120}
+                      cachePolicy="memory-disk"
+                      recyclingKey={`custom:${opt.id}`}
                     />
                   ) : (
                     <Text

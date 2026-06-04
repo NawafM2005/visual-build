@@ -2,18 +2,19 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Loader2, MapPin, Search } from "lucide-react";
-import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-
-const EXPECTED_CLEANUP_MS = 25_000;
-// Sits 5s above the server's 110s internal deadline so the server's
-// structured 503/504 response reaches the client before we abort.
-const CLEANUP_TIMEOUT_MS = 115_000;
 
 const AUTOCOMPLETE_DEBOUNCE_MS = 250;
 const AUTOCOMPLETE_MIN_CHARS = 3;
 
-type CandidateId = "left" | "front" | "right";
+type CandidateId =
+  | "far-left"
+  | "left"
+  | "near-left"
+  | "front"
+  | "near-right"
+  | "right"
+  | "far-right";
 
 type Candidate = {
   id: CandidateId;
@@ -21,6 +22,10 @@ type Candidate = {
   dataUrl: string;
 };
 
+// Kept as an exported type so existing callers (DashboardClient) can still
+// reference the shape they applyCleanedProject() against. The address lookup
+// itself no longer produces a CleanedProject — that now happens in the
+// dashboard's CleanupModal flow after the user opts in.
 export type CleanedProject = {
   projectId: string;
   projectName: string;
@@ -36,14 +41,21 @@ type Prediction = {
 };
 
 type Props = {
-  onCleaned: (payload: CleanedProject) => void;
+  // Called with the raw Street View JPEG once the user picks an angle. The
+  // parent is responsible for deciding whether to run cleanup on it (we open
+  // a CleanupModal asking the user to confirm — same UX as mobile).
+  onPickedRaw: (file: File) => void;
   className?: string;
 };
 
 const LABELS: Record<CandidateId, string> = {
-  left: "Left angle",
+  "far-left": "Far left",
+  left: "Left",
+  "near-left": "Slight left",
   front: "Front",
-  right: "Right angle",
+  "near-right": "Slight right",
+  right: "Right",
+  "far-right": "Far right",
 };
 
 function newSessionToken(): string {
@@ -53,15 +65,13 @@ function newSessionToken(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36);
 }
 
-export default function AddressLookup({ onCleaned, className }: Props) {
+export default function AddressLookup({ onPickedRaw, className }: Props) {
   const [address, setAddress] = useState("");
   const [loading, setLoading] = useState(false);
-  const [cleaning, setCleaning] = useState(false);
-  const [cleanupElapsed, setCleanupElapsed] = useState(0);
+  const [picking, setPicking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [formattedAddress, setFormattedAddress] = useState<string | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
-  const cleanupAbortRef = useRef<AbortController | null>(null);
 
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -74,24 +84,10 @@ export default function AddressLookup({ onCleaned, className }: Props) {
 
   useEffect(() => {
     return () => {
-      cleanupAbortRef.current?.abort();
       autocompleteAbortRef.current?.abort();
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
   }, []);
-
-  useEffect(() => {
-    if (!cleaning) {
-      setCleanupElapsed(0);
-      return;
-    }
-    const start = Date.now();
-    const id = setInterval(
-      () => setCleanupElapsed(Math.floor((Date.now() - start) / 1000)),
-      250,
-    );
-    return () => clearInterval(id);
-  }, [cleaning]);
 
   // Click outside closes the dropdown.
   useEffect(() => {
@@ -105,11 +101,6 @@ export default function AddressLookup({ onCleaned, className }: Props) {
     document.addEventListener("mousedown", onDocMouseDown);
     return () => document.removeEventListener("mousedown", onDocMouseDown);
   }, [showDropdown]);
-
-  const cleanupProgressPct = Math.min(
-    95,
-    (cleanupElapsed * 1000 / EXPECTED_CLEANUP_MS) * 100,
-  );
 
   function ensureSessionToken(): string {
     if (!sessionTokenRef.current) {
@@ -255,81 +246,25 @@ export default function AddressLookup({ onCleaned, className }: Props) {
   }
 
   async function pick(c: Candidate) {
-    // Stale-call guard: ignore extra clicks while a cleanup is in flight.
-    if (cleaning) return;
+    // Stale-call guard: ignore extra clicks while a fetch is in flight.
+    if (picking) return;
 
     setError(null);
-    let rawFile: File;
+    setPicking(true);
     try {
       const res = await fetch(c.dataUrl);
       const blob = await res.blob();
-      rawFile = new File([blob], `streetview-${c.id}.jpg`, {
+      const file = new File([blob], `streetview-${c.id}.jpg`, {
         type: "image/jpeg",
       });
+      // Hand the raw Street View image to the parent. The parent opens a
+      // CleanupModal so the user can decide whether to run cleanup (same
+      // pattern as the mobile app — no auto-cleanup).
+      onPickedRaw(file);
     } catch {
       setError("Couldn’t load that image. Pick another or try again.");
-      return;
-    }
-
-    setCleaning(true);
-    const controller = new AbortController();
-    cleanupAbortRef.current = controller;
-    const timeoutId = setTimeout(() => controller.abort(), CLEANUP_TIMEOUT_MS);
-
-    try {
-      const form = new FormData();
-      form.append("image", rawFile);
-      const res = await fetch("/api/preprocess-image", {
-        method: "POST",
-        body: form,
-        signal: controller.signal,
-      });
-      const json = (await res.json()) as
-        | {
-            projectId: string;
-            projectName: string;
-            originalUrl: string;
-            isNewProject: boolean;
-            usedBackupModel?: boolean;
-          }
-        | { error: string; code?: string };
-      if (!res.ok || "error" in json) {
-        const code = "code" in json ? json.code : undefined;
-        const msg =
-          code === "MODEL_UNAVAILABLE"
-            ? "The image model is busy right now. Try again in a moment."
-            : code === "MODEL_TIMEOUT"
-            ? "Cleanup is taking too long. Try again in a moment."
-            : ("error" in json && json.error) || "Cleanup failed";
-        throw new Error(msg);
-      }
-      if (json.usedBackupModel) {
-        toast.info(
-          "Used backup model for cleanup — Pro is busy right now. Quality may be slightly lower.",
-          { duration: 8000 },
-        );
-      }
-      onCleaned({
-        projectId: json.projectId,
-        projectName: json.projectName,
-        originalUrl: json.originalUrl,
-        isNewProject: json.isNewProject,
-      });
-    } catch (err) {
-      const aborted = controller.signal.aborted;
-      const msg = aborted
-        ? "Cleanup took too long. Pick another angle or try again."
-        : err instanceof Error
-        ? err.message
-        : "Couldn’t clean up the photo. Pick another angle or try again.";
-      toast.error(msg);
-      // Stay on the address tab so the user can retry with another thumbnail.
-      // Do NOT push a raw uncleaned image to the dashboard — that would
-      // bypass the cleanup pipeline and write an inconsistent project.
     } finally {
-      clearTimeout(timeoutId);
-      cleanupAbortRef.current = null;
-      setCleaning(false);
+      setPicking(false);
     }
   }
 
@@ -447,14 +382,26 @@ export default function AddressLookup({ onCleaned, className }: Props) {
 
       <div className="min-h-0 flex-1">
         {loading ? (
-          <div className="grid h-full grid-cols-3 gap-2">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="aspect-[3/2] animate-pulse rounded-xl bg-muted"
-              />
-            ))}
-          </div>
+          <>
+            {/* Mobile loading skeleton */}
+            <div className="flex gap-2 overflow-hidden md:hidden">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="aspect-[3/2] w-3/5 shrink-0 animate-pulse rounded-xl bg-muted"
+                />
+              ))}
+            </div>
+            {/* Desktop loading skeleton */}
+            <div className="hidden grid-cols-4 gap-2 md:grid">
+              {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                <div
+                  key={i}
+                  className="aspect-[3/2] animate-pulse rounded-xl bg-muted"
+                />
+              ))}
+            </div>
+          </>
         ) : candidates.length > 0 ? (
           <div className="flex h-full min-h-0 flex-col gap-2">
             {formattedAddress && (
@@ -462,27 +409,60 @@ export default function AddressLookup({ onCleaned, className }: Props) {
                 {formattedAddress}
               </p>
             )}
-            <div className="grid grid-cols-3 gap-2">
-              {candidates.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => void pick(c)}
-                  className="group relative aspect-[3/2] overflow-hidden rounded-xl border border-border bg-muted transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
-                  aria-label={`Use ${LABELS[c.id]} view`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={c.dataUrl}
-                    alt={`${LABELS[c.id]} view of the house`}
-                    className="absolute inset-0 h-full w-full object-cover"
-                  />
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 py-1 text-left text-[11px] font-medium text-white sm:text-xs">
-                    {LABELS[c.id]}
-                  </span>
-                </button>
-              ))}
+
+            {/* ── Mobile: horizontal scroll with larger thumbnails ── */}
+            <div className="relative md:hidden">
+              <ul className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {candidates.map((c) => (
+                  <li
+                    key={c.id}
+                    className="shrink-0 snap-start basis-3/5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => void pick(c)}
+                      className="group relative aspect-[3/2] w-full overflow-hidden rounded-xl border border-border bg-muted transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
+                      aria-label={`Use ${LABELS[c.id]} view`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={c.dataUrl}
+                        alt={`${LABELS[c.id]} view of the house`}
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
+                      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 py-1 text-left text-xs font-medium text-white">
+                        {LABELS[c.id]}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent" />
             </div>
+
+            {/* ── Desktop: wrapping grid, no horizontal scroll ── */}
+            <ul className="hidden grid-cols-4 gap-2 md:grid">
+              {candidates.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => void pick(c)}
+                    className="group relative aspect-[3/2] w-full overflow-hidden rounded-xl border border-border bg-muted transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
+                    aria-label={`Use ${LABELS[c.id]} view`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={c.dataUrl}
+                      alt={`${LABELS[c.id]} view of the house`}
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 py-1 text-left text-xs font-medium text-white">
+                      {LABELS[c.id]}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
             <p className="text-[11px] leading-tight text-muted-foreground">
               Imagery © Google. The Google watermark must remain on the image.
             </p>
@@ -501,28 +481,6 @@ export default function AddressLookup({ onCleaned, className }: Props) {
         )}
       </div>
 
-      {cleaning && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 rounded-2xl bg-background/90 p-4 text-center backdrop-blur-sm">
-          <Loader2 className="size-9 animate-spin text-brand" aria-hidden />
-          <div className="flex flex-col items-center gap-1">
-            <p className="text-sm font-semibold">
-              Cleaning up the photo…{" "}
-              <span className="tabular-nums text-muted-foreground">
-                {cleanupElapsed}s
-              </span>
-            </p>
-            <p className="text-xs text-muted-foreground">
-              Removing trees and framing the house. Usually 15–25 seconds.
-            </p>
-          </div>
-          <div className="h-1 w-48 max-w-[80%] overflow-hidden rounded-full bg-muted">
-            <div
-              className="h-full bg-brand transition-[width] duration-300 ease-out"
-              style={{ width: `${cleanupProgressPct}%` }}
-            />
-          </div>
-        </div>
-      )}
     </div>
   );
 }

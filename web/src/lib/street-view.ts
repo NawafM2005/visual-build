@@ -15,7 +15,14 @@ export type StreetViewMetadata = {
   panoLng: number;
 };
 
-export type CandidateId = "left" | "front" | "right";
+export type CandidateId =
+  | "far-left"
+  | "left"
+  | "near-left"
+  | "front"
+  | "near-right"
+  | "right"
+  | "far-right";
 
 export type StreetViewCandidate = {
   id: CandidateId;
@@ -191,9 +198,13 @@ export async function fetchStreetViewCandidates(
 ): Promise<StreetViewCandidate[]> {
   const norm = (h: number) => ((h % 360) + 360) % 360;
   const headings: Array<{ id: CandidateId; heading: number }> = [
+    { id: "far-left", heading: norm(centerHeading - 45) },
     { id: "left", heading: norm(centerHeading - 25) },
+    { id: "near-left", heading: norm(centerHeading - 10) },
     { id: "front", heading: norm(centerHeading) },
+    { id: "near-right", heading: norm(centerHeading + 10) },
     { id: "right", heading: norm(centerHeading + 25) },
+    { id: "far-right", heading: norm(centerHeading + 45) },
   ];
 
   const dataUrls = await Promise.all(

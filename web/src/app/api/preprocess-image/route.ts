@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { cleanupHousePhoto } from "@/lib/gemini";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { invalidateCachedSignedUrl } from "@/lib/db/signed-url-cache";
 import { getMonthlyGenerationCount } from "@/lib/db/queries";
 
 export const runtime = "nodejs";
@@ -250,6 +251,10 @@ export async function POST(req: Request) {
       await supabase.from("projects").delete().eq("id", projectId);
     }
     return NextResponse.json({ error: "Failed to save cleaned photo" }, { status: 502 });
+  }
+
+  if (!isNewProject) {
+    invalidateCachedSignedUrl("house-photos", originalPath);
   }
 
   if (isNewProject) {

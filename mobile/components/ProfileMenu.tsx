@@ -35,11 +35,12 @@ export function ProfileMenu({ visible, onClose }: Props) {
     });
   }, []);
 
-  // Only fetch usage when the menu is open. React Query caches the result.
+  // Fetch usage eagerly on mount (this component is mounted by the dashboard
+  // and only its Modal toggles via `visible`). Combined with 5-min staleTime
+  // and persistence in _layout.tsx, the menu opens to a warm cache.
   const usage = useQuery<GetUsageResponse>({
     queryKey: ["usage"],
     queryFn: () => apiFetch<GetUsageResponse>("/api/usage"),
-    enabled: visible,
   });
 
   function go(path: "/(app)/usage" | "/(app)/categories") {

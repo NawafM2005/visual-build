@@ -2,6 +2,7 @@ import { Redirect, Stack } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
 
+import { useCategoriesRealtime } from "@/lib/categoriesQuery";
 import { supabase } from "@/lib/supabase";
 
 // Authed-only group. If there's no Supabase session, kick back to the
@@ -35,6 +36,14 @@ export default function AppLayout() {
   if (status === "unauthed") {
     return <Redirect href="/" />;
   }
+  return <AuthedStack />;
+}
+
+function AuthedStack() {
+  // Single shared realtime channel for the whole authed session — listens to
+  // hidden_categories / hidden_options / custom_categories / custom_options
+  // and invalidates the categories query on any change a teammate makes.
+  useCategoriesRealtime();
   // Inner stack — gestures enabled so the user can swipe back between
   // dashboard, /categories, /usage etc. The block-out from popping all the
   // way to the homepage lives on the ROOT stack's (app) Screen entry.

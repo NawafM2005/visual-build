@@ -94,6 +94,8 @@ export function HouseViewer({
             contentFit="contain"
             style={{ flex: 1 }}
             transition={120}
+            cachePolicy="memory-disk"
+            recyclingKey={originalUrl}
           />
         </Pressable>
         {busy ? <BusyOverlay action={busyAction} elapsed={elapsed} /> : null}
@@ -119,6 +121,8 @@ export function HouseViewer({
             contentFit="cover"
             style={{ flex: 1 }}
             transition={120}
+            cachePolicy="memory-disk"
+            recyclingKey={originalUrl}
           />
           <View className="absolute top-2 left-2 bg-black/60 px-2 py-1 rounded-md">
             <Text className="text-white text-xs font-medium">Before</Text>
@@ -134,6 +138,8 @@ export function HouseViewer({
             contentFit="cover"
             style={{ flex: 1 }}
             transition={120}
+            cachePolicy="memory-disk"
+            recyclingKey={outputUrl}
           />
           <View className="absolute top-2 left-2 bg-brand px-2 py-1 rounded-md">
             <Text className="text-brand-foreground text-xs font-medium">

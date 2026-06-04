@@ -119,6 +119,8 @@ export function ProjectsSheet({
               contentFit="cover"
               style={{ width: 72, height: 54 }}
               transition={120}
+              cachePolicy="memory-disk"
+              recyclingKey={item.id}
             />
           ) : null}
         </View>

@@ -471,7 +471,12 @@ export async function POST(req: Request) {
 
   const { error: outputUploadErr } = await admin.storage
     .from("generations")
-    .upload(outputPath, outputJpeg, { contentType: "image/jpeg", upsert: false });
+    .upload(outputPath, outputJpeg, {
+      contentType: "image/jpeg",
+      upsert: false,
+      // Path includes the generation UUID; the file is immutable.
+      cacheControl: "31536000",
+    });
 
   if (outputUploadErr) {
     await supabase.from("generations").delete().eq("id", generationId);

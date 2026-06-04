@@ -8,7 +8,14 @@ import { cn } from "@/lib/utils";
 const AUTOCOMPLETE_DEBOUNCE_MS = 250;
 const AUTOCOMPLETE_MIN_CHARS = 3;
 
-type CandidateId = "left" | "front" | "right";
+type CandidateId =
+  | "far-left"
+  | "left"
+  | "near-left"
+  | "front"
+  | "near-right"
+  | "right"
+  | "far-right";
 
 type Candidate = {
   id: CandidateId;
@@ -31,9 +38,13 @@ type Props = {
 };
 
 const LABELS: Record<CandidateId, string> = {
-  left: "Left angle",
+  "far-left": "Far left",
+  left: "Left",
+  "near-left": "Slight left",
   front: "Front",
-  right: "Right angle",
+  "near-right": "Slight right",
+  right: "Right",
+  "far-right": "Far right",
 };
 
 function newSessionToken(): string {
@@ -341,14 +352,24 @@ export default function TryAddressLookup({ onPicked, className }: Props) {
 
       <div className="min-h-0 flex-1">
         {loading ? (
-          <div className="grid h-full grid-cols-3 gap-2">
-            {[0, 1, 2].map((i) => (
-              <div
-                key={i}
-                className="aspect-[3/2] animate-pulse rounded-xl bg-muted"
-              />
-            ))}
-          </div>
+          <>
+            <div className="flex gap-2 overflow-hidden md:hidden">
+              {[0, 1, 2].map((i) => (
+                <div
+                  key={i}
+                  className="aspect-[3/2] w-3/5 shrink-0 animate-pulse rounded-xl bg-muted"
+                />
+              ))}
+            </div>
+            <div className="hidden grid-cols-4 gap-2 md:grid">
+              {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                <div
+                  key={i}
+                  className="aspect-[3/2] animate-pulse rounded-xl bg-muted"
+                />
+              ))}
+            </div>
+          </>
         ) : candidates.length > 0 ? (
           <div className="flex h-full min-h-0 flex-col gap-2">
             {formattedAddress && (
@@ -356,27 +377,60 @@ export default function TryAddressLookup({ onPicked, className }: Props) {
                 {formattedAddress}
               </p>
             )}
-            <div className="grid grid-cols-3 gap-2">
-              {candidates.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  onClick={() => pickCandidate(c)}
-                  className="group relative aspect-[3/2] overflow-hidden rounded-xl border border-border bg-muted transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
-                  aria-label={`Use ${LABELS[c.id]} view`}
-                >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={c.dataUrl}
-                    alt={`${LABELS[c.id]} view of the house`}
-                    className="absolute inset-0 h-full w-full object-cover"
-                  />
-                  <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 py-1 text-left text-[11px] font-medium text-white sm:text-xs">
-                    {LABELS[c.id]}
-                  </span>
-                </button>
-              ))}
+
+            {/* ── Mobile: horizontal scroll with larger thumbnails ── */}
+            <div className="relative md:hidden">
+              <ul className="flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {candidates.map((c) => (
+                  <li
+                    key={c.id}
+                    className="shrink-0 snap-start basis-3/5"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => pickCandidate(c)}
+                      className="group relative aspect-[3/2] w-full overflow-hidden rounded-xl border border-border bg-muted transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
+                      aria-label={`Use ${LABELS[c.id]} view`}
+                    >
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={c.dataUrl}
+                        alt={`${LABELS[c.id]} view of the house`}
+                        className="absolute inset-0 h-full w-full object-cover"
+                      />
+                      <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 py-1 text-left text-xs font-medium text-white">
+                        {LABELS[c.id]}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <div className="pointer-events-none absolute inset-y-0 right-0 w-8 bg-gradient-to-l from-card to-transparent" />
             </div>
+
+            {/* ── Desktop: wrapping grid ── */}
+            <ul className="hidden grid-cols-4 gap-2 md:grid">
+              {candidates.map((c) => (
+                <li key={c.id}>
+                  <button
+                    type="button"
+                    onClick={() => pickCandidate(c)}
+                    className="group relative aspect-[3/2] w-full overflow-hidden rounded-xl border border-border bg-muted transition hover:border-brand hover:shadow-md focus:outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand"
+                    aria-label={`Use ${LABELS[c.id]} view`}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={c.dataUrl}
+                      alt={`${LABELS[c.id]} view of the house`}
+                      className="absolute inset-0 h-full w-full object-cover"
+                    />
+                    <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 to-transparent px-2 py-1 text-left text-xs font-medium text-white">
+                      {LABELS[c.id]}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
             <p className="text-[11px] leading-tight text-muted-foreground">
               Imagery © Google. Pick one — then try Cleanup or Generate.
             </p>

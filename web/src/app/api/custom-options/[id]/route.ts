@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { invalidateCachedSignedUrl } from "@/lib/db/signed-url-cache";
 
 export const runtime = "nodejs";
 
@@ -84,6 +85,9 @@ export async function PATCH(
     if (uploadErr) {
       return NextResponse.json({ error: "Failed to upload image" }, { status: 502 });
     }
+
+    // Path was overwritten; drop the cached URL so subsequent renders sign fresh.
+    invalidateCachedSignedUrl("custom-references", storagePath);
   }
 
   if (Object.keys(updates).length > 0) {

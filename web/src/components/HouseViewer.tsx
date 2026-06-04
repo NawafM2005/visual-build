@@ -28,6 +28,10 @@ function FadingImage({
   // data: / blob: URLs whose load event fires before React can attach onLoad.
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const isLoaded = loadedSrc === src;
+  // next/image only optimizes http(s) URLs. For data:/blob: previews we must
+  // bypass optimization — and we must also keep the ref-callback fallback
+  // because their load events fire before React can attach onLoad.
+  const isInline = src.startsWith("data:") || src.startsWith("blob:");
 
   return (
     <>
@@ -41,7 +45,7 @@ function FadingImage({
         src={src}
         alt={alt}
         fill
-        unoptimized
+        unoptimized={isInline}
         priority
         sizes="(max-width: 1024px) 100vw, 65vw"
         onLoad={() => setLoadedSrc(src)}
