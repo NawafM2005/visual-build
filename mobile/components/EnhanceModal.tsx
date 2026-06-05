@@ -178,12 +178,12 @@ export function EnhanceModal({
               <ActivityIndicator size="large" />
               <Text className="text-base font-semibold mt-4">
                 {phase === "running"
-                  ? `${loadingCopy("Cleaning up", elapsed).headline} ${elapsed}s`
+                  ? `${loadingCopy("Enhancing", elapsed).headline} ${elapsed}s`
                   : "Saving enhanced photo…"}
               </Text>
               {phase === "running" ? (
                 <Text className="text-xs text-neutral-500 mt-1 text-center">
-                  {loadingCopy("Cleaning up", elapsed).sub}
+                  {loadingCopy("Enhancing", elapsed).sub}
                 </Text>
               ) : null}
             </View>

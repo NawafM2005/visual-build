@@ -381,10 +381,15 @@ export async function POST(req: Request) {
   }
 
   // ── Call Gemini ──────────────────────────────────────────────────────────
-  // Compose a deadline signal: aborts on client disconnect OR after 110s
-  // (10s below maxDuration so we get to return a structured error before
-  // Vercel kills the function).
-  const geminiSignal = AbortSignal.any([req.signal, AbortSignal.timeout(110_000)]);
+  // Deadline signal: abort after 110s (10s below maxDuration so we get to
+  // return a structured error before Vercel kills the function).
+  //
+  // We intentionally do NOT abort on client disconnect (`req.signal`). Mobile
+  // backgrounds the app — and drops the connection — while a generation is in
+  // flight; tying the model call to the socket would throw that work away. By
+  // letting it run to completion the generation/project rows + storage uploads
+  // still persist, and the client picks the result up on its next refetch.
+  const geminiSignal = AbortSignal.timeout(110_000);
 
   let result;
   try {
@@ -409,9 +414,6 @@ export async function POST(req: Request) {
     const msg = err instanceof Error ? err.message : "Generation failed";
     console.error("[/api/generate] gemini error:", msg);
 
-    if (req.signal.aborted) {
-      return new Response(null, { status: 499 });
-    }
     if (err instanceof Error && err.name === "AbortError") {
       return NextResponse.json(
         {

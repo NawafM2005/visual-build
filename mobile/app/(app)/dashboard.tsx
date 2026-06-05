@@ -1,15 +1,18 @@
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   Text,
   View,
 } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AIConsentModal } from "@/components/AIConsentModal";
@@ -98,6 +101,17 @@ export default function Dashboard() {
     [generationsQuery.data],
   );
   const deleteGeneration = useDeleteGeneration(project?.id ?? null);
+  const queryClient = useQueryClient();
+
+  // Tracks whether the app was sent to the background while a generation was
+  // in flight. The server keeps generating across the dropped connection, so
+  // a backgrounded request that "fails" on the client has usually still
+  // succeeded — we surface it via refetch instead of an error alert.
+  const wasBackgroundedDuringGenRef = useRef(false);
+  const busyRef = useRef(false);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
 
   // Elapsed ticker.
   useEffect(() => {
@@ -105,6 +119,23 @@ export default function Dashboard() {
     const id = setInterval(() => setElapsed((e) => e + 1), 1000);
     return () => clearInterval(id);
   }, [busy]);
+
+  // Keep results fresh across app backgrounding. A generation can finish
+  // server-side while the app is suspended, so refetch when we return to the
+  // foreground. `refetch`/`queryClient` are referentially stable, so we only
+  // re-subscribe when the loaded project changes.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") {
+        if (busyRef.current) wasBackgroundedDuringGenRef.current = true;
+        return;
+      }
+      if (project?.id) generationsQuery.refetch();
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project?.id]);
 
   // Prefetch visible built-in option thumbnails for the active category so
   // they paint instantly when the user scrolls the picker. Skips custom
@@ -217,6 +248,9 @@ export default function Dashboard() {
   async function runGenerate() {
     setBusy(true);
     setElapsed(0);
+    wasBackgroundedDuringGenRef.current = false;
+    // Keep the screen awake so iOS auto-lock doesn't interrupt the wait.
+    activateKeepAwakeAsync("generate").catch(() => {});
     try {
       const formData = new FormData();
       if (project) {
@@ -280,16 +314,31 @@ export default function Dashboard() {
       }
     } catch (err) {
       const e = err as { error?: string; status?: number; code?: string };
-      const title =
-        e.code === "MODEL_TIMEOUT"
-          ? "Took too long"
-          : e.code === "MODEL_UNAVAILABLE"
-          ? "Model busy"
-          : e.status === 402
-          ? "Monthly cap reached"
-          : "Generation failed";
-      Alert.alert(title, e.error ?? "Try again in a moment.");
+      // A dropped connection (no HTTP status) after the app was backgrounded
+      // means the request was interrupted client-side, but the server keeps
+      // generating and persists the result. Refetch instead of alarming.
+      if (wasBackgroundedDuringGenRef.current && e.status === undefined) {
+        if (project?.id) generationsQuery.refetch();
+        queryClient.invalidateQueries({ queryKey: ["projects"] });
+        Alert.alert(
+          "Finishing up",
+          project
+            ? "You left while generating — your result will appear here in a moment."
+            : "You left while generating — find your result under Projects shortly.",
+        );
+      } else {
+        const title =
+          e.code === "MODEL_TIMEOUT"
+            ? "Took too long"
+            : e.code === "MODEL_UNAVAILABLE"
+            ? "Model busy"
+            : e.status === 402
+            ? "Monthly cap reached"
+            : "Generation failed";
+        Alert.alert(title, e.error ?? "Try again in a moment.");
+      }
     } finally {
+      deactivateKeepAwake("generate");
       setBusy(false);
     }
   }

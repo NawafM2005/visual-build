@@ -92,6 +92,7 @@ export function CustomPromptPanel({ value, onChange, disabled }: Props) {
         onBlur={() => setFocused(false)}
         inputAccessoryViewID={Platform.OS === "ios" ? ACCESSORY_ID : undefined}
         placeholder="e.g. matte black metal roof with subtle texture and slate-grey trim"
+        placeholderTextColor="#9CA3AF"
         multiline
         numberOfLines={3}
         editable={!disabled}
