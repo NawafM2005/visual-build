@@ -312,6 +312,11 @@ export default function Dashboard() {
   const showActionStrip = !!photo || !!project;
   const headerTitle = project?.name ?? (photo ? "New project" : "Dashboard");
 
+  // Clean up / Enhance operate on the working input photo — a local upload OR
+  // a saved project's original. They don't apply while viewing a generated
+  // "after", so disable them then (mirrors web's canCleanup/canEnhance).
+  const canPreprocess = !busy && (!!photo || !!project) && !viewingGen;
+
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top", "bottom"]}>
       <KeyboardAvoidingView
@@ -389,9 +394,9 @@ export default function Dashboard() {
             ) : null}
             <Pressable
               onPress={() => setCleanupOpen(true)}
-              disabled={busy || !photo}
+              disabled={!canPreprocess}
               className={`px-3 py-1.5 rounded-lg ${
-                busy || !photo
+                !canPreprocess
                   ? "bg-muted opacity-50"
                   : "bg-muted active:opacity-80"
               }`}
@@ -402,9 +407,9 @@ export default function Dashboard() {
             </Pressable>
             <Pressable
               onPress={() => setEnhanceOpen(true)}
-              disabled={busy || !photo}
+              disabled={!canPreprocess}
               className={`px-3 py-1.5 rounded-lg ${
-                busy || !photo
+                !canPreprocess
                   ? "bg-muted opacity-50"
                   : "bg-muted active:opacity-80"
               }`}
@@ -516,6 +521,7 @@ export default function Dashboard() {
         visible={cleanupOpen}
         photoUri={photo?.uri ?? null}
         photoMimeType={photo?.mimeType ?? "image/jpeg"}
+        projectId={photo ? null : project?.id ?? null}
         onClose={() => setCleanupOpen(false)}
         onCommitted={(out) => {
           setProject({
@@ -533,6 +539,7 @@ export default function Dashboard() {
         visible={enhanceOpen}
         photoUri={photo?.uri ?? null}
         photoMimeType={photo?.mimeType ?? "image/jpeg"}
+        projectId={photo ? null : project?.id ?? null}
         onClose={() => setEnhanceOpen(false)}
         onCommitted={(out) => {
           setProject({

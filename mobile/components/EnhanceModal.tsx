@@ -24,8 +24,12 @@ type EnhancePreviewResponse = {
 
 type Props = {
   visible: boolean;
+  // Either a freshly picked local photo (photoUri) or an already-saved project
+  // (projectId). Exactly one is set; we prefer projectId so saved projects can
+  // be enhanced too. Mirrors CleanupModal.
   photoUri: string | null;
   photoMimeType: string;
+  projectId: string | null;
   onClose: () => void;
   onCommitted: (out: PreprocessCommitResponse) => void;
 };
@@ -37,6 +41,7 @@ export function EnhanceModal({
   visible,
   photoUri,
   photoMimeType,
+  projectId,
   onClose,
   onCommitted,
 }: Props) {
@@ -59,16 +64,21 @@ export function EnhanceModal({
   }, [phase]);
 
   async function runPreview() {
-    if (!photoUri) return;
+    if (!photoUri && !projectId) return;
     setPhase("running");
     setElapsed(0);
     try {
       const form = new FormData();
-      form.append("image", {
-        uri: photoUri,
-        name: "house.jpg",
-        type: photoMimeType,
-      } as unknown as Blob);
+      // The route accepts either a projectId or an image, never both.
+      if (projectId) {
+        form.append("projectId", projectId);
+      } else if (photoUri) {
+        form.append("image", {
+          uri: photoUri,
+          name: "house.jpg",
+          type: photoMimeType,
+        } as unknown as Blob);
+      }
       const out = await apiFetch<EnhancePreviewResponse>(
         "/api/enhance-image/preview",
         { method: "POST", body: form },
@@ -108,6 +118,9 @@ export function EnhanceModal({
         name: "enhanced.jpg",
         type: "image/jpeg",
       } as unknown as Blob);
+      // Overwrite the existing project rather than creating a duplicate when
+      // enhancing an already-saved photo.
+      if (projectId) form.append("projectId", projectId);
 
       const out = await apiFetch<PreprocessCommitResponse>(
         "/api/preprocess-image/commit",

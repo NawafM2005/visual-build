@@ -7,8 +7,15 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect } from "react";
-import { Text as RNText, TextInput as RNTextInput } from "react-native";
+import { useEffect, useState } from "react";
+import {
+  Pressable,
+  Text as RNText,
+  TextInput as RNTextInput,
+  ScrollView,
+  Text,
+  View,
+} from "react-native";
 import "react-native-reanimated";
 import {
   Geist_400Regular,
@@ -48,8 +55,23 @@ const PERSISTED_KEYS = new Set(["projects", "categories-data", "usage"]);
 const persistOptions = {
   persister: queryPersister,
   maxAge: 1000 * 60 * 60 * 24, // 24h
+  // Bump when the persisted shape/filter changes. A mismatched buster makes
+  // restore discard the old cache (no hydrate) instead of trying to rehydrate
+  // a stale/corrupt payload — which clears any bad caches already on devices.
+  buster: "v2",
   dehydrateOptions: {
-    shouldDehydrateQuery: (q: { queryKey: readonly unknown[] }) =>
+    shouldDehydrateQuery: (q: {
+      queryKey: readonly unknown[];
+      state: { status: string };
+    }) =>
+      // Only persist *settled, successful* queries. The default predicate does
+      // this; our custom one replaced it and accidentally also persisted
+      // pending queries. A pending query carries an in-flight `promise`, which
+      // AsyncStorage JSON-serializes into a broken non-thenable object — so the
+      // next cold start crashes in hydrate() ("promise.then is not a function")
+      // and the persist provider gets stuck in isRestoring, blocking every
+      // query from ever fetching.
+      q.state.status === "success" &&
       Array.isArray(q.queryKey) &&
       typeof q.queryKey[0] === "string" &&
       PERSISTED_KEYS.has(q.queryKey[0]),
@@ -77,6 +99,55 @@ RNInputWithDefaults.defaultProps = RNInputWithDefaults.defaultProps ?? {};
   (RNInputWithDefaults.defaultProps as { style?: unknown }).style,
 ];
 
+// expo-router renders this instead of crashing to a blank/dead screen when a
+// route throws during render. It also logs the error so it shows up in
+// `npx expo start` / device logs / EAS — giving us something to check when the
+// app "randomly breaks." `retry` re-mounts the route tree.
+export function ErrorBoundary({
+  error,
+  retry,
+}: {
+  error: Error;
+  retry: () => Promise<void>;
+}) {
+  useEffect(() => {
+    console.error("[RootErrorBoundary]", error);
+  }, [error]);
+  return (
+    <View
+      style={{
+        flex: 1,
+        backgroundColor: "#fff",
+        alignItems: "center",
+        justifyContent: "center",
+        padding: 24,
+      }}
+    >
+      <Text style={{ fontSize: 18, fontWeight: "700", marginBottom: 8 }}>
+        Something went wrong
+      </Text>
+      <ScrollView
+        style={{ maxHeight: 200, alignSelf: "stretch", marginBottom: 16 }}
+      >
+        <Text style={{ fontSize: 12, color: "#666" }}>
+          {error?.message ?? "Unknown error"}
+        </Text>
+      </ScrollView>
+      <Pressable
+        onPress={() => retry()}
+        style={{
+          backgroundColor: "#5558FF",
+          paddingHorizontal: 20,
+          paddingVertical: 12,
+          borderRadius: 12,
+        }}
+      >
+        <Text style={{ color: "#fff", fontWeight: "600" }}>Try again</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [fontsLoaded, fontError] = useFonts({
@@ -85,16 +156,26 @@ export default function RootLayout() {
     Geist_600SemiBold,
     Geist_700Bold,
   });
+  // Safety valve: if useFonts never resolves (it has been observed to hang on
+  // some cold starts), don't leave the app stuck on the splash forever. After
+  // 4s we give up waiting and render with the system font fallback.
+  const [fontTimedOut, setFontTimedOut] = useState(false);
+  useEffect(() => {
+    const id = setTimeout(() => setFontTimedOut(true), 4000);
+    return () => clearTimeout(id);
+  }, []);
+
+  const fontsReady = fontsLoaded || !!fontError || fontTimedOut;
 
   useEffect(() => {
-    if (fontsLoaded || fontError) {
+    if (fontsReady) {
       SplashScreen.hideAsync().catch(() => {});
     }
-  }, [fontsLoaded, fontError]);
+  }, [fontsReady]);
 
-  // Hold rendering until fonts resolve (success OR error — fontError lets us
-  // fall back to system fonts rather than hanging on a slow network).
-  if (!fontsLoaded && !fontError) return null;
+  // Hold rendering until fonts resolve (success OR error OR timeout — the
+  // fallback path lets us drop to system fonts rather than hanging forever).
+  if (!fontsReady) return null;
 
   return (
     <PersistQueryClientProvider
