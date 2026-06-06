@@ -43,9 +43,32 @@ const queryClient = new QueryClient({
   },
 });
 
+// The default persister serializes with plain JSON.stringify, which silently
+// turns a Set/Map/Date into `{}` / `{}` / a string. The categories query caches
+// `hiddenCategoryIds` / `hiddenOptionKeys` as Sets, so a rehydrated cache would
+// hand consumers a plain `{}` and `.has()` would blow up ("undefined is not a
+// function") on the first render after the app is reopened. These tagged
+// replacer/reviver helpers round-trip Sets and Maps so the rehydrated data
+// keeps the exact shape the queryFn produced.
+function rqReplacer(_key: string, value: unknown) {
+  if (value instanceof Set) return { __rq: "Set", v: Array.from(value) };
+  if (value instanceof Map) return { __rq: "Map", v: Array.from(value) };
+  return value;
+}
+function rqReviver(_key: string, value: unknown) {
+  if (value && typeof value === "object" && "__rq" in value) {
+    const tagged = value as { __rq: string; v: unknown };
+    if (tagged.__rq === "Set") return new Set(tagged.v as unknown[]);
+    if (tagged.__rq === "Map") return new Map(tagged.v as [unknown, unknown][]);
+  }
+  return value;
+}
+
 const queryPersister = createAsyncStoragePersister({
   storage: AsyncStorage,
   key: "vb-rq-cache",
+  serialize: (client) => JSON.stringify(client, rqReplacer),
+  deserialize: (cached) => JSON.parse(cached, rqReviver),
 });
 
 // Persist projects + categories + usage so cold start renders without a
@@ -58,7 +81,8 @@ const persistOptions = {
   // Bump when the persisted shape/filter changes. A mismatched buster makes
   // restore discard the old cache (no hydrate) instead of trying to rehydrate
   // a stale/corrupt payload — which clears any bad caches already on devices.
-  buster: "v2",
+  // v3: Set/Map-aware serializer — evicts pre-v3 caches that stored Sets as `{}`.
+  buster: "v3",
   dehydrateOptions: {
     shouldDehydrateQuery: (q: {
       queryKey: readonly unknown[];

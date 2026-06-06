@@ -19,6 +19,7 @@ import { AIConsentModal } from "@/components/AIConsentModal";
 import { CategoryPicker } from "@/components/CategoryPicker";
 import { CleanupModal } from "@/components/CleanupModal";
 import { EnhanceModal } from "@/components/EnhanceModal";
+import { EstimateModal } from "@/components/EstimateModal";
 import {
   CustomPromptPanel,
   type CustomPromptState,
@@ -91,6 +92,7 @@ export default function Dashboard() {
   const [enhanceOpen, setEnhanceOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
+  const [estimateOpen, setEstimateOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [consentVisible, setConsentVisible] = useState(false);
 
@@ -373,29 +375,43 @@ export default function Dashboard() {
         className="flex-1"
       >
         {/* ── Header ── */}
-        <View className="flex-row items-center gap-2 px-3 py-2 border-b border-border">
-          <Pressable
-            onPress={() => setProjectsOpen(true)}
-            className="px-3 py-1.5 rounded-lg bg-muted active:opacity-80"
-          >
-            <Text className="text-xs font-medium text-foreground">
-              Projects
-            </Text>
-          </Pressable>
+        <View className="flex-row items-center px-3 py-2 border-b border-border">
+          {/* Left + right groups are equal-width (flex-1) so the centered title
+              sits in the true middle of the screen, not just the leftover gap. */}
+          <View className="flex-1 flex-row items-center gap-2">
+            <Pressable
+              onPress={() => setProjectsOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-muted active:opacity-80"
+            >
+              <Text className="text-xs font-medium text-foreground">
+                Projects
+              </Text>
+            </Pressable>
+            {/* Jump straight to the upload / find-by-address screen without
+                going through Projects → New. */}
+            <Pressable
+              onPress={onNewProject}
+              className="px-3 py-1.5 rounded-lg border border-brand bg-card active:opacity-80"
+            >
+              <Text className="text-xs font-semibold text-brand">+ New</Text>
+            </Pressable>
+          </View>
           <Text
-            className="flex-1 text-base font-semibold text-foreground text-center"
+            className="px-2 text-base font-semibold text-foreground text-center"
             numberOfLines={1}
           >
             {headerTitle}
           </Text>
-          <Pressable
-            onPress={() => setProfileOpen(true)}
-            hitSlop={6}
-            className="size-9 rounded-full bg-muted items-center justify-center active:opacity-80"
-            accessibilityLabel="Profile menu"
-          >
-            <Text className="text-base font-bold text-foreground">⋯</Text>
-          </Pressable>
+          <View className="flex-1 flex-row items-center justify-end">
+            <Pressable
+              onPress={() => setProfileOpen(true)}
+              hitSlop={6}
+              className="size-9 rounded-full bg-muted items-center justify-center active:opacity-80"
+              accessibilityLabel="Profile menu"
+            >
+              <Text className="text-base font-bold text-foreground">⋯</Text>
+            </Pressable>
+          </View>
         </View>
 
         {originalUrl ? (
@@ -439,6 +455,19 @@ export default function Dashboard() {
                   shareId={viewingGen.shareId}
                   projectId={project.id}
                 />
+                {/* Estimates only work for built-in category + option (the
+                    /api/estimate route rejects custom categories/options). */}
+                {viewingGen.category_id && viewingGen.option_id ? (
+                  <Pressable
+                    onPress={() => setEstimateOpen(true)}
+                    disabled={busy}
+                    className="px-3 py-1.5 rounded-lg border border-brand bg-card active:opacity-80"
+                  >
+                    <Text className="text-xs font-medium text-brand">
+                      Estimate
+                    </Text>
+                  </Pressable>
+                ) : null}
               </>
             ) : null}
             <Pressable
@@ -465,15 +494,6 @@ export default function Dashboard() {
             >
               <Text className="text-xs font-medium text-foreground">
                 Enhance
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={onChoosePhoto}
-              disabled={busy}
-              className="px-3 py-1.5 rounded-lg bg-muted active:opacity-80"
-            >
-              <Text className="text-xs font-medium text-foreground">
-                Replace photo
               </Text>
             </Pressable>
           </View>
@@ -615,7 +635,16 @@ export default function Dashboard() {
           visible={downloadOpen}
           generationId={viewingGen.id}
           outputUrl={viewingGen.outputUrl}
+          estimateAvailable={!!(viewingGen.category_id && viewingGen.option_id)}
           onClose={() => setDownloadOpen(false)}
+        />
+      ) : null}
+
+      {viewingGen ? (
+        <EstimateModal
+          visible={estimateOpen}
+          generationId={viewingGen.id}
+          onClose={() => setEstimateOpen(false)}
         />
       ) : null}
 
