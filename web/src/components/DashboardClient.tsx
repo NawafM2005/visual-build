@@ -28,7 +28,8 @@ import DashboardConfigurator, { CUSTOM_PROMPT_CATEGORY_ID } from "@/components/D
 import CustomPromptPanel from "@/components/CustomPromptPanel";
 import { TransformComponent, TransformWrapper } from "react-zoom-pan-pinch";
 import { useIsTouchDevice } from "@/lib/use-is-touch";
-import DownloadMenu, { type DownloadMode } from "@/components/DownloadMenu";
+import DownloadMenu, { type DownloadMode, type DownloadOptions } from "@/components/DownloadMenu";
+import type { EstimateResponse } from "@/components/EstimateModal";
 import GenerateButton from "@/components/GenerateButton";
 import HouseViewer from "@/components/HouseViewer";
 import PhotoSourcePanel from "@/components/PhotoSourcePanel";
@@ -846,7 +847,7 @@ export default function DashboardClient({
     return `house-${cat}-${opt}.${ext}`.replace(/\s+/g, "-").toLowerCase();
   }
 
-  async function handleDownload(mode: DownloadMode) {
+  async function handleDownload(mode: DownloadMode, opts?: DownloadOptions) {
     if (!generatedUrl) return;
     const isMobile = isMobileViewport();
 
@@ -904,6 +905,30 @@ export default function DashboardClient({
       const catLbl = viewing
         ? categoryLabel(viewing.category_id, viewing.custom_category_id, customCategories)
         : (selectedCustomCategory?.label ?? selectedCategory);
+
+      // Optionally fetch the cached cost estimate to append as a second page.
+      // On failure, fall back to a plain before/after PDF rather than aborting.
+      let estimate: EstimateResponse["estimate"] | undefined;
+      let estimateConfidence: EstimateResponse["confidence"] | undefined;
+      if (opts?.includeEstimate && viewingGenerationId) {
+        try {
+          const eres = await fetch("/api/estimate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ generationId: viewingGenerationId, country: opts.country }),
+          });
+          const edata = await eres.json();
+          if (eres.ok) {
+            estimate = (edata as EstimateResponse).estimate;
+            estimateConfidence = (edata as EstimateResponse).confidence;
+          } else {
+            toast.error(edata?.error ?? "Couldn't add the estimate — exporting without it.");
+          }
+        } catch {
+          toast.error("Couldn't add the estimate — exporting without it.");
+        }
+      }
+
       const blob = await buildBeforeAfterPdf({
         originalUrl: currentOriginalUrl,
         generatedUrl,
@@ -911,6 +936,8 @@ export default function DashboardClient({
         optionLabel: optLbl,
         projectName: currentProject?.name ?? "Project",
         businessName,
+        estimate,
+        estimateConfidence,
       });
 
       if (isMobile && pendingTab) {
@@ -1102,7 +1129,11 @@ export default function DashboardClient({
 
     return (
       <>
-        <DownloadMenu size={size} onDownload={handleDownload} />
+        <DownloadMenu
+          size={size}
+          onDownload={handleDownload}
+          estimateAvailable={!!(viewingGeneration?.category_id && viewingGeneration?.option_id)}
+        />
 
         {activeShare ? (
           <>
@@ -1488,6 +1519,22 @@ export default function DashboardClient({
           </div>
         )}
 
+        {/* Mobile result-action row — sits with the result, under the image,
+            so the estimate is reachable where the user is looking. */}
+        {currentOriginalUrl && viewingGenerationId && viewingGeneration?.category_id && (
+          <div className="flex shrink-0 items-center gap-2 border-t border-border px-4 py-2 md:hidden">
+            <button
+              type="button"
+              onClick={() => setEstimateOpen(true)}
+              aria-label="Get a quote estimate for this generation"
+              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-brand bg-card px-3 py-2 text-sm font-semibold text-brand transition hover:bg-brand/10 active:bg-brand/15"
+            >
+              <Calculator className="size-4" aria-hidden />
+              Get estimate
+            </button>
+          </div>
+        )}
+
         {/* Desktop action bar */}
         {currentOriginalUrl && (
           <div className="hidden shrink-0 flex-wrap items-center gap-2 border-t border-border px-4 py-2 md:flex lg:px-5">
@@ -1640,17 +1687,6 @@ export default function DashboardClient({
                     Enhance
                   </button>
                 </>
-              )}
-              {viewingGenerationId && viewingGeneration?.category_id && (
-                <button
-                  type="button"
-                  onClick={() => setEstimateOpen(true)}
-                  aria-label="Get a quote estimate for this generation"
-                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-brand bg-card px-2 py-1.5 text-xs font-semibold text-brand transition hover:bg-brand/10 active:bg-brand/15"
-                >
-                  <Calculator className="size-3.5" aria-hidden />
-                  Estimate
-                </button>
               )}
               <label className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-medium hover:bg-muted">
                 <input

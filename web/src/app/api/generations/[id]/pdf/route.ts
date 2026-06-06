@@ -3,6 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CATEGORIES } from "@/lib/categories";
 import { buildBeforeAfterPdf } from "@/lib/pdf/before-after";
+import type { Estimate } from "@/lib/pricing-tables/types";
 
 export const runtime = "nodejs";
 export const maxDuration = 30;
@@ -13,10 +14,13 @@ const SIGNED_URL_TTL = 600;
 // Returns the before/after PDF bytes for a single generation.
 // Mobile downloads this via apiFetch and opens via the native share sheet.
 export async function GET(
-  _req: Request,
+  req: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
   const { id: generationId } = await params;
+  const url = new URL(req.url);
+  const wantEstimate = url.searchParams.get("estimate") === "1";
+  const estimateCountry = url.searchParams.get("country");
 
   const supabase = await createClient();
   const {
@@ -108,6 +112,39 @@ export async function GET(
     );
   }
 
+  // Optional cost-estimate page. Reads the *cached* estimate only (the client
+  // pre-computes it via POST /api/estimate before requesting the PDF), so this
+  // route stays a fast lookup rather than running the slow vision model.
+  let estimate: Estimate | undefined;
+  let estimateConfidence: "normal" | "low" | undefined;
+  if (
+    wantEstimate &&
+    gen.category_id &&
+    gen.option_id &&
+    (estimateCountry === "US" || estimateCountry === "CA")
+  ) {
+    const { data: est } = await supabase
+      .from("estimates")
+      .select(
+        "area_sq_ft, confidence, materials_json, labor_low, labor_high, total_low, total_high, currency",
+      )
+      .eq("generation_id", generationId)
+      .eq("country", estimateCountry)
+      .maybeSingle();
+    if (est) {
+      estimate = {
+        currency: est.currency as "USD" | "CAD",
+        areaSqFt: Number(est.area_sq_ft),
+        materials: est.materials_json as Estimate["materials"],
+        laborLow: Number(est.labor_low),
+        laborHigh: Number(est.labor_high),
+        totalLow: Number(est.total_low),
+        totalHigh: Number(est.total_high),
+      };
+      estimateConfidence = est.confidence as "normal" | "low";
+    }
+  }
+
   try {
     const blob = await buildBeforeAfterPdf({
       originalUrl: origUrlRes.data.signedUrl,
@@ -116,6 +153,8 @@ export async function GET(
       optionLabel,
       projectName: (project.name as string) ?? "Project",
       businessName,
+      estimate,
+      estimateConfidence,
     });
     const bytes = new Uint8Array(await blob.arrayBuffer());
     return new NextResponse(bytes, {

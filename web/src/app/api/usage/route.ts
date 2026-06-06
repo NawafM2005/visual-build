@@ -4,6 +4,9 @@ import {
   getMonthlyGenerationCount,
   getLastMonthGenerationCount,
   getEmployeeUsage,
+  getMonthlyUsageTrend,
+  getDailyGenerationCounts,
+  getCategoryBreakdown,
 } from "@/lib/db/queries";
 import type { GetUsageResponse } from "@shared/api-types";
 
@@ -39,6 +42,9 @@ export async function GET() {
         thisMonth: 0,
         lastMonth: 0,
         employees: [],
+        monthlyTrend: [],
+        daily: [],
+        byCategory: [],
       };
       return NextResponse.json(body);
     }
@@ -50,11 +56,15 @@ export async function GET() {
     Array.isArray(bizUser.businesses) ? bizUser.businesses[0] : bizUser.businesses
   ) as { name?: string; monthly_generation_cap?: number } | null | undefined;
 
-  const [thisMonth, lastMonth, employees] = await Promise.all([
-    getMonthlyGenerationCount(businessId),
-    getLastMonthGenerationCount(businessId),
-    getEmployeeUsage(businessId),
-  ]);
+  const [thisMonth, lastMonth, employees, monthlyTrend, daily, byCategory] =
+    await Promise.all([
+      getMonthlyGenerationCount(businessId),
+      getLastMonthGenerationCount(businessId),
+      getEmployeeUsage(businessId),
+      getMonthlyUsageTrend(businessId),
+      getDailyGenerationCounts(businessId),
+      getCategoryBreakdown(businessId),
+    ]);
 
   const body: GetUsageResponse = {
     cap: biz?.monthly_generation_cap ?? 100,
@@ -67,6 +77,9 @@ export async function GET() {
       role: e.role,
       used: e.generationsThisMonth,
     })),
+    monthlyTrend: monthlyTrend.map((m) => ({ label: m.label, count: m.count })),
+    daily: daily.map((d) => ({ label: d.label, count: d.count })),
+    byCategory,
   };
   return NextResponse.json(body);
 }
