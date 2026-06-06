@@ -21,11 +21,13 @@ type Phase = "intro" | "running" | "preview" | "committing";
 
 type Props = {
   visible: boolean;
-  // The local file URI of the photo being cleaned. The cleanup API works on
-  // either a projectId or an uploaded image; before any cleanup the photo is
-  // still local, so we always upload it here.
+  // The cleanup API works on either a projectId or an uploaded image. A freshly
+  // picked photo is still local (photoUri); once it's been generated/cleaned it
+  // lives server-side as a project (projectId). Exactly one is set at a time —
+  // we prefer projectId so already-saved projects can be cleaned too.
   photoUri: string | null;
   photoMimeType: string;
+  projectId: string | null;
   onClose: () => void;
   // Fired after a successful commit. Caller swaps its dashboard photo to the
   // cleaned originalUrl and stores the projectId so future generates reuse it.
@@ -41,6 +43,7 @@ export function CleanupModal({
   visible,
   photoUri,
   photoMimeType,
+  projectId,
   onClose,
   onCommitted,
 }: Props) {
@@ -65,16 +68,22 @@ export function CleanupModal({
   }, [phase]);
 
   async function runPreview() {
-    if (!photoUri) return;
+    if (!photoUri && !projectId) return;
     setPhase("running");
     setElapsed(0);
     try {
       const form = new FormData();
-      form.append("image", {
-        uri: photoUri,
-        name: "house.jpg",
-        type: photoMimeType,
-      } as unknown as Blob);
+      // The route accepts either a projectId or an image, never both. Prefer
+      // the server-side project when we have one (already-saved photos).
+      if (projectId) {
+        form.append("projectId", projectId);
+      } else if (photoUri) {
+        form.append("image", {
+          uri: photoUri,
+          name: "house.jpg",
+          type: photoMimeType,
+        } as unknown as Blob);
+      }
       const out = await apiFetch<PreprocessPreviewResponse>(
         "/api/preprocess-image/preview",
         { method: "POST", body: form },
@@ -114,6 +123,9 @@ export function CleanupModal({
         name: "cleaned.jpg",
         type: "image/jpeg",
       } as unknown as Blob);
+      // Reuse the existing project (overwrite its original) instead of spawning
+      // a duplicate when cleaning an already-saved photo.
+      if (projectId) form.append("projectId", projectId);
 
       const out = await apiFetch<PreprocessCommitResponse>(
         "/api/preprocess-image/commit",

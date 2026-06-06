@@ -3,7 +3,8 @@
 // brand accent), title block, side-by-side Before / After images with framed
 // captions, and a small footer with disclaimer + branding.
 
-import { PDFDocument, PDFImage, StandardFonts, rgb } from "pdf-lib";
+import { PDFDocument, PDFFont, PDFImage, StandardFonts, rgb } from "pdf-lib";
+import type { Estimate } from "@/lib/pricing-tables/types";
 
 type BuildArgs = {
   originalUrl: string;
@@ -12,6 +13,9 @@ type BuildArgs = {
   optionLabel: string;
   projectName: string;
   businessName: string;
+  // When supplied, a second "Estimated cost" page is appended.
+  estimate?: Estimate;
+  estimateConfidence?: "normal" | "low";
 };
 
 const DISCLAIMER =
@@ -277,6 +281,157 @@ export async function buildBeforeAfterPdf(args: BuildArgs): Promise<Blob> {
     color: BRAND,
   });
 
+  if (args.estimate) {
+    drawEstimatePage(pdf, { font, fontBold }, logo, args, args.estimate, args.estimateConfidence);
+  }
+
   const bytes = await pdf.save();
   return new Blob([new Uint8Array(bytes)], { type: "application/pdf" });
+}
+
+// ── Second page: itemized cost estimate ───────────────────────────────────
+function drawEstimatePage(
+  pdf: PDFDocument,
+  fonts: { font: PDFFont; fontBold: PDFFont },
+  logo: PDFImage | null,
+  args: BuildArgs,
+  estimate: Estimate,
+  confidence: "normal" | "low" = "normal",
+) {
+  const { font, fontBold } = fonts;
+  const PAGE_W = 842;
+  const PAGE_H = 595;
+  const MARGIN = 40;
+  const page = pdf.addPage([PAGE_W, PAGE_H]);
+
+  const fmt = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: estimate.currency,
+    maximumFractionDigits: 0,
+  });
+
+  function drawRight(
+    text: string,
+    rightX: number,
+    y: number,
+    size: number,
+    f: PDFFont,
+    color: ReturnType<typeof rgb>,
+  ) {
+    page.drawText(text, { x: rightX - f.widthOfTextAtSize(text, size), y, size, font: f, color });
+  }
+
+  // Header — brand accent + backdrop, mirroring page 1.
+  const HEADER_H = 64;
+  page.drawRectangle({ x: 0, y: PAGE_H - HEADER_H, width: PAGE_W, height: HEADER_H, color: BACKDROP });
+  page.drawRectangle({ x: 0, y: PAGE_H - 4, width: PAGE_W, height: 4, color: BRAND });
+  const headerCenterY = PAGE_H - HEADER_H / 2;
+  let leftCursorX = MARGIN;
+  if (logo) {
+    const logoH = 30;
+    const logoW = (logo.width / logo.height) * logoH;
+    page.drawImage(logo, { x: MARGIN, y: headerCenterY - logoH / 2, width: logoW, height: logoH });
+    leftCursorX = MARGIN + logoW + 12;
+  }
+  page.drawText("VisualBuild", { x: leftCursorX, y: headerCenterY + 2, size: 13, font: fontBold, color: INK });
+  page.drawText("Estimated project cost", { x: leftCursorX, y: headerCenterY - 12, size: 8.5, font, color: MUTED });
+  const bizLabel = args.businessName.trim() || "Your Business";
+  drawRight(bizLabel, PAGE_W - MARGIN, headerCenterY - 10, 12, fontBold, INK);
+  drawRight("Prepared by", PAGE_W - MARGIN, headerCenterY + 4, 8.5, font, MUTED);
+
+  // Title block.
+  const TITLE_TOP = PAGE_H - HEADER_H - 18;
+  page.drawText("Estimated cost", { x: MARGIN, y: TITLE_TOP, size: 16, font: fontBold, color: INK });
+  page.drawText(`${args.categoryLabel} · ${args.optionLabel}`, {
+    x: MARGIN,
+    y: TITLE_TOP - 18,
+    size: 10.5,
+    font,
+    color: BODY,
+  });
+  const areaText = `~${Math.round(estimate.areaSqFt).toLocaleString()} sq ft · ${estimate.currency}`;
+  drawRight(areaText, PAGE_W - MARGIN, TITLE_TOP - 2, 9, font, MUTED);
+  if (confidence === "low") {
+    drawRight("Low-confidence area estimate", PAGE_W - MARGIN, TITLE_TOP - 16, 8.5, font, MUTED);
+  }
+
+  // Table geometry.
+  const labelX = MARGIN + 12;
+  const qtyRightX = 540;
+  const unitRightX = 680;
+  const subtotalRightX = PAGE_W - MARGIN - 12;
+  const rowH = 24;
+  let y = TITLE_TOP - 48;
+
+  // Column header band.
+  page.drawRectangle({
+    x: MARGIN,
+    y: y - 6,
+    width: PAGE_W - 2 * MARGIN,
+    height: rowH,
+    color: BACKDROP,
+  });
+  const headTextY = y + rowH / 2 - 9;
+  page.drawText("Line item", { x: labelX, y: headTextY, size: 9, font: fontBold, color: BODY });
+  drawRight("Qty", qtyRightX, headTextY, 9, fontBold, BODY);
+  drawRight("Unit price", unitRightX, headTextY, 9, fontBold, BODY);
+  drawRight("Subtotal", subtotalRightX, headTextY, 9, fontBold, BODY);
+  y -= rowH;
+
+  // Material rows.
+  for (const m of estimate.materials) {
+    const textY = y + rowH / 2 - 9;
+    page.drawText(m.label, { x: labelX, y: textY, size: 10, font, color: INK });
+    drawRight(m.qty.toLocaleString(undefined, { maximumFractionDigits: 0 }), qtyRightX, textY, 10, font, BODY);
+    drawRight(`${fmt.format(m.unitPrice)}/${m.unit}`, unitRightX, textY, 10, font, BODY);
+    drawRight(fmt.format(m.subtotal), subtotalRightX, textY, 10, fontBold, INK);
+    page.drawLine({
+      start: { x: MARGIN, y: y - 6 },
+      end: { x: PAGE_W - MARGIN, y: y - 6 },
+      thickness: 0.5,
+      color: HAIRLINE,
+    });
+    y -= rowH;
+  }
+
+  // Labor range row.
+  const laborY = y + rowH / 2 - 9;
+  page.drawText("Labor (installed)", { x: labelX, y: laborY, size: 10, font: fontBold, color: INK });
+  drawRight("range", unitRightX, laborY, 9, font, MUTED);
+  drawRight(`${fmt.format(estimate.laborLow)} – ${fmt.format(estimate.laborHigh)}`, subtotalRightX, laborY, 10, fontBold, INK);
+  y -= rowH;
+
+  // Total range row.
+  page.drawRectangle({
+    x: MARGIN,
+    y: y - 6,
+    width: PAGE_W - 2 * MARGIN,
+    height: rowH,
+    color: rgb(0.93, 0.95, 1),
+  });
+  const totalY = y + rowH / 2 - 9;
+  page.drawText("Total range", { x: labelX, y: totalY, size: 11, font: fontBold, color: INK });
+  drawRight(`${fmt.format(estimate.totalLow)} – ${fmt.format(estimate.totalHigh)}`, subtotalRightX, totalY, 12, fontBold, BRAND);
+  y -= rowH + 6;
+
+  // Notes.
+  if (estimate.notes) {
+    page.drawText(estimate.notes, { x: MARGIN, y, size: 8.5, font, color: BODY });
+    y -= 16;
+  }
+
+  // Footer — hairline + disclaimer + brand mark.
+  const FOOTER_TOP_Y = MARGIN + 24;
+  page.drawLine({
+    start: { x: MARGIN, y: FOOTER_TOP_Y },
+    end: { x: PAGE_W - MARGIN, y: FOOTER_TOP_Y },
+    thickness: 0.5,
+    color: HAIRLINE,
+  });
+  page.drawText(
+    "Rough estimate from photo analysis. Use a site visit for a binding quote.",
+    { x: MARGIN, y: FOOTER_TOP_Y - 14, size: 8.5, font, color: MUTED },
+  );
+  const mark = "Generated by VisualBuild";
+  drawRight(mark, PAGE_W - MARGIN, FOOTER_TOP_Y - 14, 8.5, fontBold, BRAND);
 }

@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getCachedSignedUrl } from "@/lib/db/signed-url-cache";
+import { CATEGORIES } from "@/lib/categories";
 
 export type CustomOption = {
   id: string;
@@ -314,6 +315,111 @@ export async function getEmployeeUsage(
       if (b.role === "owner" && a.role !== "owner") return 1;
       return 0;
     });
+}
+
+// ── Usage analytics ───────────────────────────────────────────────────────
+
+export type MonthlyUsagePoint = { monthStart: string; label: string; count: number };
+
+// Generations per month over the last `months` calendar months (oldest→newest),
+// summed from the tamper-proof monthly_usage counter. Missing months are 0-filled
+// so the trend chart shows a continuous run of months.
+export async function getMonthlyUsageTrend(
+  businessId: string,
+  months = 12,
+): Promise<MonthlyUsagePoint[]> {
+  const supabase = await createClient();
+  const earliest = monthStartIso(-(months - 1));
+  const { data } = await supabase
+    .from("monthly_usage")
+    .select("month_start, used")
+    .eq("business_id", businessId)
+    .gte("month_start", earliest);
+
+  const sums = new Map<string, number>();
+  for (const row of data ?? []) {
+    const r = row as { month_start: string; used: number };
+    sums.set(r.month_start, (sums.get(r.month_start) ?? 0) + (r.used ?? 0));
+  }
+
+  const points: MonthlyUsagePoint[] = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const ms = monthStartIso(-i);
+    points.push({
+      monthStart: ms,
+      label: new Date(`${ms}T00:00:00Z`).toLocaleString("en-US", {
+        month: "short",
+        timeZone: "UTC",
+      }),
+      count: sums.get(ms) ?? 0,
+    });
+  }
+  return points;
+}
+
+export type DailyGenerationPoint = { day: string; label: string; count: number };
+
+// Per-day generation counts for the given month, from the generations table.
+// Reflects non-deleted generations (rows can be deleted), so this is a view of
+// recent activity rather than the billing-grade monthly_usage counter.
+export async function getDailyGenerationCounts(
+  businessId: string,
+  monthStart: string = monthStartIso(),
+): Promise<DailyGenerationPoint[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("generations")
+    .select("created_at")
+    .eq("business_id", businessId)
+    .gte("created_at", `${monthStart}T00:00:00Z`);
+
+  const counts = new Map<string, number>();
+  for (const row of data ?? []) {
+    const day = (row as { created_at: string }).created_at.slice(0, 10);
+    counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+
+  // Fill every day from the month start through today (current month) or the
+  // month's last day (a past month), so the bar chart has no gaps.
+  const start = new Date(`${monthStart}T00:00:00Z`);
+  const isCurrentMonth = monthStart === monthStartIso();
+  const end = isCurrentMonth
+    ? new Date()
+    : new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 0));
+  const points: DailyGenerationPoint[] = [];
+  for (const d = new Date(start); d <= end; d.setUTCDate(d.getUTCDate() + 1)) {
+    const iso = d.toISOString().slice(0, 10);
+    points.push({ day: iso, label: String(d.getUTCDate()), count: counts.get(iso) ?? 0 });
+  }
+  return points;
+}
+
+export type CategoryUsagePoint = { label: string; count: number };
+
+// Generation counts grouped by category for the given month. Built-in categories
+// resolve to their display label; custom categories and freeform prompts bucket
+// into "Custom". Sorted by count descending.
+export async function getCategoryBreakdown(
+  businessId: string,
+  monthStart: string = monthStartIso(),
+): Promise<CategoryUsagePoint[]> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("generations")
+    .select("category_id")
+    .eq("business_id", businessId)
+    .gte("created_at", `${monthStart}T00:00:00Z`);
+
+  const labelById = new Map<string, string>(CATEGORIES.map((c) => [c.id, c.label]));
+  const counts = new Map<string, number>();
+  for (const row of data ?? []) {
+    const catId = (row as { category_id: string | null }).category_id;
+    const label = (catId && labelById.get(catId)) || "Custom";
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  return Array.from(counts.entries())
+    .map(([label, count]) => ({ label, count }))
+    .sort((a, b) => b.count - a.count);
 }
 
 // Returns category_ids that are hidden for this business

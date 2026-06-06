@@ -8,6 +8,7 @@ import {
   ScrollView,
   Text,
   TextInput,
+  useWindowDimensions,
   View,
 } from "react-native";
 
@@ -64,6 +65,11 @@ type Props = {
 
 export function AddressLookup({ onPicked, endpoints }: Props) {
   const eps = endpoints ?? DEFAULT_ENDPOINTS;
+  // Street View shots are landscape and detail-dense — three squares crammed
+  // across the screen are too small to judge the house. Show wide cards (~78%
+  // of the screen) in a horizontal snap-scroll instead so each angle is big.
+  const { width: screenW } = useWindowDimensions();
+  const cardW = Math.round(screenW * 0.78);
   const [query, setQuery] = useState("");
   const [predictions, setPredictions] = useState<Prediction[]>([]);
   const [searching, setSearching] = useState(false);
@@ -202,23 +208,28 @@ export function AddressLookup({ onPicked, endpoints }: Props) {
       ) : null}
 
       {result ? (
-        <ScrollView
-          className="mt-4"
-          contentContainerClassName="pb-4"
-          keyboardShouldPersistTaps="handled"
-        >
+        <View className="mt-4">
           <Text className="text-xs font-medium text-muted-foreground mb-2">
-            Pick the angle that best shows the house
+            Pick the angle that best shows the house — swipe for more
           </Text>
-          <View className="flex-row gap-2">
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            decelerationRate="fast"
+            snapToInterval={cardW + 12}
+            snapToAlignment="start"
+            contentContainerStyle={{ gap: 12, paddingRight: 12 }}
+            keyboardShouldPersistTaps="handled"
+          >
             {result.candidates.map((c) => (
               <Pressable
                 key={c.id}
                 onPress={() => pickCandidate(c)}
                 disabled={picking !== null}
-                className="flex-1 rounded-xl overflow-hidden border border-border bg-muted"
+                style={{ width: cardW }}
+                className="rounded-xl overflow-hidden border border-border bg-muted"
               >
-                <View className="aspect-square bg-muted">
+                <View className="aspect-[4/3] bg-muted">
                   <Image
                     source={{ uri: c.dataUrl }}
                     contentFit="cover"
@@ -230,18 +241,18 @@ export function AddressLookup({ onPicked, endpoints }: Props) {
                     </View>
                   ) : null}
                 </View>
-                <View className="py-1.5 items-center">
-                  <Text className="text-xs font-medium capitalize text-foreground">
+                <View className="py-2 items-center">
+                  <Text className="text-sm font-medium capitalize text-foreground">
                     {c.id}
                   </Text>
                 </View>
               </Pressable>
             ))}
-          </View>
+          </ScrollView>
           <Text className="text-[10px] text-muted-foreground mt-2 text-center">
             {result.attribution}
           </Text>
-        </ScrollView>
+        </View>
       ) : null}
     </View>
   );

@@ -1,21 +1,25 @@
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
+import { activateKeepAwakeAsync, deactivateKeepAwake } from "expo-keep-awake";
 import { useRouter } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
+  AppState,
   KeyboardAvoidingView,
   Platform,
   Pressable,
   Text,
   View,
 } from "react-native";
+import { useQueryClient } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { AIConsentModal } from "@/components/AIConsentModal";
 import { CategoryPicker } from "@/components/CategoryPicker";
 import { CleanupModal } from "@/components/CleanupModal";
 import { EnhanceModal } from "@/components/EnhanceModal";
+import { EstimateModal } from "@/components/EstimateModal";
 import {
   CustomPromptPanel,
   type CustomPromptState,
@@ -88,6 +92,7 @@ export default function Dashboard() {
   const [enhanceOpen, setEnhanceOpen] = useState(false);
   const [projectsOpen, setProjectsOpen] = useState(false);
   const [downloadOpen, setDownloadOpen] = useState(false);
+  const [estimateOpen, setEstimateOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [consentVisible, setConsentVisible] = useState(false);
 
@@ -98,6 +103,17 @@ export default function Dashboard() {
     [generationsQuery.data],
   );
   const deleteGeneration = useDeleteGeneration(project?.id ?? null);
+  const queryClient = useQueryClient();
+
+  // Tracks whether the app was sent to the background while a generation was
+  // in flight. The server keeps generating across the dropped connection, so
+  // a backgrounded request that "fails" on the client has usually still
+  // succeeded — we surface it via refetch instead of an error alert.
+  const wasBackgroundedDuringGenRef = useRef(false);
+  const busyRef = useRef(false);
+  useEffect(() => {
+    busyRef.current = busy;
+  }, [busy]);
 
   // Elapsed ticker.
   useEffect(() => {
@@ -105,6 +121,23 @@ export default function Dashboard() {
     const id = setInterval(() => setElapsed((e) => e + 1), 1000);
     return () => clearInterval(id);
   }, [busy]);
+
+  // Keep results fresh across app backgrounding. A generation can finish
+  // server-side while the app is suspended, so refetch when we return to the
+  // foreground. `refetch`/`queryClient` are referentially stable, so we only
+  // re-subscribe when the loaded project changes.
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state !== "active") {
+        if (busyRef.current) wasBackgroundedDuringGenRef.current = true;
+        return;
+      }
+      if (project?.id) generationsQuery.refetch();
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+    });
+    return () => sub.remove();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [project?.id]);
 
   // Prefetch visible built-in option thumbnails for the active category so
   // they paint instantly when the user scrolls the picker. Skips custom
@@ -217,6 +250,9 @@ export default function Dashboard() {
   async function runGenerate() {
     setBusy(true);
     setElapsed(0);
+    wasBackgroundedDuringGenRef.current = false;
+    // Keep the screen awake so iOS auto-lock doesn't interrupt the wait.
+    activateKeepAwakeAsync("generate").catch(() => {});
     try {
       const formData = new FormData();
       if (project) {
@@ -280,16 +316,31 @@ export default function Dashboard() {
       }
     } catch (err) {
       const e = err as { error?: string; status?: number; code?: string };
-      const title =
-        e.code === "MODEL_TIMEOUT"
-          ? "Took too long"
-          : e.code === "MODEL_UNAVAILABLE"
-          ? "Model busy"
-          : e.status === 402
-          ? "Monthly cap reached"
-          : "Generation failed";
-      Alert.alert(title, e.error ?? "Try again in a moment.");
+      // A dropped connection (no HTTP status) after the app was backgrounded
+      // means the request was interrupted client-side, but the server keeps
+      // generating and persists the result. Refetch instead of alarming.
+      if (wasBackgroundedDuringGenRef.current && e.status === undefined) {
+        if (project?.id) generationsQuery.refetch();
+        queryClient.invalidateQueries({ queryKey: ["projects"] });
+        Alert.alert(
+          "Finishing up",
+          project
+            ? "You left while generating — your result will appear here in a moment."
+            : "You left while generating — find your result under Projects shortly.",
+        );
+      } else {
+        const title =
+          e.code === "MODEL_TIMEOUT"
+            ? "Took too long"
+            : e.code === "MODEL_UNAVAILABLE"
+            ? "Model busy"
+            : e.status === 402
+            ? "Monthly cap reached"
+            : "Generation failed";
+        Alert.alert(title, e.error ?? "Try again in a moment.");
+      }
     } finally {
+      deactivateKeepAwake("generate");
       setBusy(false);
     }
   }
@@ -312,6 +363,11 @@ export default function Dashboard() {
   const showActionStrip = !!photo || !!project;
   const headerTitle = project?.name ?? (photo ? "New project" : "Dashboard");
 
+  // Clean up / Enhance operate on the working input photo — a local upload OR
+  // a saved project's original. They don't apply while viewing a generated
+  // "after", so disable them then (mirrors web's canCleanup/canEnhance).
+  const canPreprocess = !busy && (!!photo || !!project) && !viewingGen;
+
   return (
     <SafeAreaView className="flex-1 bg-background" edges={["top", "bottom"]}>
       <KeyboardAvoidingView
@@ -319,29 +375,43 @@ export default function Dashboard() {
         className="flex-1"
       >
         {/* ── Header ── */}
-        <View className="flex-row items-center gap-2 px-3 py-2 border-b border-border">
-          <Pressable
-            onPress={() => setProjectsOpen(true)}
-            className="px-3 py-1.5 rounded-lg bg-muted active:opacity-80"
-          >
-            <Text className="text-xs font-medium text-foreground">
-              Projects
-            </Text>
-          </Pressable>
+        <View className="flex-row items-center px-3 py-2 border-b border-border">
+          {/* Left + right groups are equal-width (flex-1) so the centered title
+              sits in the true middle of the screen, not just the leftover gap. */}
+          <View className="flex-1 flex-row items-center gap-2">
+            <Pressable
+              onPress={() => setProjectsOpen(true)}
+              className="px-3 py-1.5 rounded-lg bg-muted active:opacity-80"
+            >
+              <Text className="text-xs font-medium text-foreground">
+                Projects
+              </Text>
+            </Pressable>
+            {/* Jump straight to the upload / find-by-address screen without
+                going through Projects → New. */}
+            <Pressable
+              onPress={onNewProject}
+              className="px-3 py-1.5 rounded-lg border border-brand bg-card active:opacity-80"
+            >
+              <Text className="text-xs font-semibold text-brand">+ New</Text>
+            </Pressable>
+          </View>
           <Text
-            className="flex-1 text-base font-semibold text-foreground text-center"
+            className="px-2 text-base font-semibold text-foreground text-center"
             numberOfLines={1}
           >
             {headerTitle}
           </Text>
-          <Pressable
-            onPress={() => setProfileOpen(true)}
-            hitSlop={6}
-            className="size-9 rounded-full bg-muted items-center justify-center active:opacity-80"
-            accessibilityLabel="Profile menu"
-          >
-            <Text className="text-base font-bold text-foreground">⋯</Text>
-          </Pressable>
+          <View className="flex-1 flex-row items-center justify-end">
+            <Pressable
+              onPress={() => setProfileOpen(true)}
+              hitSlop={6}
+              className="size-9 rounded-full bg-muted items-center justify-center active:opacity-80"
+              accessibilityLabel="Profile menu"
+            >
+              <Text className="text-base font-bold text-foreground">⋯</Text>
+            </Pressable>
+          </View>
         </View>
 
         {originalUrl ? (
@@ -385,13 +455,26 @@ export default function Dashboard() {
                   shareId={viewingGen.shareId}
                   projectId={project.id}
                 />
+                {/* Estimates only work for built-in category + option (the
+                    /api/estimate route rejects custom categories/options). */}
+                {viewingGen.category_id && viewingGen.option_id ? (
+                  <Pressable
+                    onPress={() => setEstimateOpen(true)}
+                    disabled={busy}
+                    className="px-3 py-1.5 rounded-lg border border-brand bg-card active:opacity-80"
+                  >
+                    <Text className="text-xs font-medium text-brand">
+                      Estimate
+                    </Text>
+                  </Pressable>
+                ) : null}
               </>
             ) : null}
             <Pressable
               onPress={() => setCleanupOpen(true)}
-              disabled={busy || !photo}
+              disabled={!canPreprocess}
               className={`px-3 py-1.5 rounded-lg ${
-                busy || !photo
+                !canPreprocess
                   ? "bg-muted opacity-50"
                   : "bg-muted active:opacity-80"
               }`}
@@ -402,24 +485,15 @@ export default function Dashboard() {
             </Pressable>
             <Pressable
               onPress={() => setEnhanceOpen(true)}
-              disabled={busy || !photo}
+              disabled={!canPreprocess}
               className={`px-3 py-1.5 rounded-lg ${
-                busy || !photo
+                !canPreprocess
                   ? "bg-muted opacity-50"
                   : "bg-muted active:opacity-80"
               }`}
             >
               <Text className="text-xs font-medium text-foreground">
                 Enhance
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={onChoosePhoto}
-              disabled={busy}
-              className="px-3 py-1.5 rounded-lg bg-muted active:opacity-80"
-            >
-              <Text className="text-xs font-medium text-foreground">
-                Replace photo
               </Text>
             </Pressable>
           </View>
@@ -516,6 +590,7 @@ export default function Dashboard() {
         visible={cleanupOpen}
         photoUri={photo?.uri ?? null}
         photoMimeType={photo?.mimeType ?? "image/jpeg"}
+        projectId={photo ? null : project?.id ?? null}
         onClose={() => setCleanupOpen(false)}
         onCommitted={(out) => {
           setProject({
@@ -533,6 +608,7 @@ export default function Dashboard() {
         visible={enhanceOpen}
         photoUri={photo?.uri ?? null}
         photoMimeType={photo?.mimeType ?? "image/jpeg"}
+        projectId={photo ? null : project?.id ?? null}
         onClose={() => setEnhanceOpen(false)}
         onCommitted={(out) => {
           setProject({
@@ -559,7 +635,16 @@ export default function Dashboard() {
           visible={downloadOpen}
           generationId={viewingGen.id}
           outputUrl={viewingGen.outputUrl}
+          estimateAvailable={!!(viewingGen.category_id && viewingGen.option_id)}
           onClose={() => setDownloadOpen(false)}
+        />
+      ) : null}
+
+      {viewingGen ? (
+        <EstimateModal
+          visible={estimateOpen}
+          generationId={viewingGen.id}
+          onClose={() => setEstimateOpen(false)}
         />
       ) : null}
 

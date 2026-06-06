@@ -1,11 +1,15 @@
 import { MessageCircle } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { CONTACT } from "@/lib/contact";
+import UsageCharts from "@/components/UsageCharts";
 import {
   getAllBusinessTeams,
   getMonthlyGenerationCount,
   getLastMonthGenerationCount,
   getEmployeeUsage,
+  getMonthlyUsageTrend,
+  getDailyGenerationCounts,
+  getCategoryBreakdown,
 } from "@/lib/db/queries";
 
 export const metadata = { title: "Usage" };
@@ -138,15 +142,23 @@ export default async function UsagePage() {
     );
   }
 
-  const [thisMonth, lastMonth, employees] = await Promise.all([
-    getMonthlyGenerationCount(user.businessId),
-    getLastMonthGenerationCount(user.businessId),
-    getEmployeeUsage(user.businessId),
-  ]);
+  const [thisMonth, lastMonth, employees, monthlyTrend, dailyCounts, categoryBreakdown] =
+    await Promise.all([
+      getMonthlyGenerationCount(user.businessId),
+      getLastMonthGenerationCount(user.businessId),
+      getEmployeeUsage(user.businessId),
+      getMonthlyUsageTrend(user.businessId),
+      getDailyGenerationCounts(user.businessId),
+      getCategoryBreakdown(user.businessId),
+    ]);
 
   const cap = user.monthlyGenerationCap;
   const pct = Math.min(100, cap > 0 ? Math.round((thisMonth / cap) * 100) : 0);
   const { days, resetLabel } = daysUntilReset();
+  const monthLabel = new Date().toLocaleString("en-US", {
+    month: "long",
+    timeZone: "UTC",
+  });
 
   const smsBody = encodeURIComponent(
     `Hi, I'd like to add a new category to my VisualBuild account (${user.businessName}).`,
@@ -154,7 +166,7 @@ export default async function UsagePage() {
 
   return (
     <div className="flex flex-1 flex-col overflow-y-auto">
-      <div className="mx-auto w-full max-w-2xl space-y-4 px-3 py-4 sm:px-4 sm:py-6 lg:px-6 lg:py-8">
+      <div className="mx-auto w-full max-w-2xl space-y-4 px-3 py-4 sm:px-4 sm:py-6 lg:max-w-4xl lg:px-6 lg:py-8">
 
         {/* ── Monthly usage ─────────────────────────────────────────── */}
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 lg:p-6">
@@ -232,6 +244,14 @@ export default async function UsagePage() {
             ))}
           </ul>
         </section>
+
+        {/* ── Analytics charts ──────────────────────────────────────── */}
+        <UsageCharts
+          monthly={monthlyTrend}
+          daily={dailyCounts}
+          byCategory={categoryBreakdown}
+          monthLabel={monthLabel}
+        />
 
         {/* ── Per-employee breakdown ────────────────────────────────── */}
         <section className="rounded-2xl border border-border bg-card">

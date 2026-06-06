@@ -17,7 +17,7 @@ Until now the only way to give them that picture was to pay a designer $200+ and
 VisualBuild turns the customer's house photo into a photorealistic "after" image in ~30 seconds, on the contractor's phone, right there at the door.
 
 - Upload a photo (camera or file) or **type the customer's address** and pull a Street View image.
-- Pick a material — built-in categories (roof, driveway, front door, garage door, windows) or your own custom catalog.
+- Pick a material — 21 built-in categories spanning exterior (roof, siding, driveway, doors, windows, paint…), backyard (pool, patio, deck, landscaping…), and interior (flooring, kitchen cabinets, countertops…) — or your own custom catalog.
 - The AI edits the house photo, swapping in the chosen material while preserving everything else (lighting, geometry, surrounding context).
 - The contractor texts the customer a shareable before/after link or attaches a branded PDF to the quote.
 - The customer sees their own house transformed. They sign the same day.
@@ -49,7 +49,7 @@ VisualBuild ships on three surfaces, all backed by the same Supabase database an
 - **App Store URL:** https://apps.apple.com/us/app/visualbuild-home-previews/id6770316632
 - **App Store name:** VisualBuild — Home Previews
 - **Bundle ID:** `com.visualbuild.app`
-- **Version:** 1.0.0
+- **Version:** 1.0.2
 - **EAS Project ID:** `d45fc35e-1b16-4226-8f45-d213ff0cf8a8`
 - **Tagline (App Store subtitle):** Photoreal renos for contractors
 
@@ -73,9 +73,17 @@ The "cleanup" feature is a separate preprocess pass that runs before generation:
 - `POST /api/preprocess-image/preview` → returns a candidate cleaned image
 - `POST /api/preprocess-image/commit` → finalizes it as the project's working photo
 
+### Photo enhance
+
+A separate one-tap preprocess pass that **sharpens and polishes** the working photo *without re-composing it* — distinct from cleanup, which removes clutter and recenters the home. Single-phase: `POST /api/enhance-image/preview` returns the enhanced candidate, which the user keeps as the project's working photo (or, on iOS, saves to Photos). Available on both web and mobile.
+
 ### Find by address
 
 If the contractor doesn't have a photo, they type the address. Google Places autocomplete narrows it; Street View returns three angles (left/front/right); the contractor picks one; cleanup runs automatically.
+
+### Generation reliability
+
+The generate route does **not** cancel an in-flight Gemini call when the client disconnects — it composes a 110s timeout signal only. So a render finishes and persists (generation + project rows, storage uploads) even if the contractor backgrounds or closes the app mid-generation; the result surfaces on the next refetch. On iOS the screen is held awake (`expo-keep-awake`) for the duration of a render so device auto-lock can't interrupt the wait, and an `AppState` foreground listener refetches generations/projects so a job that completed while suspended appears automatically.
 
 ---
 
@@ -193,7 +201,8 @@ If prompts or models lived in the mobile bundle, every prompt tweak would need a
 - Photo upload (file picker + drag-drop) and camera capture
 - Address autocomplete → Google Street View image fetch (3 angles)
 - One-click AI photo cleanup (preview → commit two-phase flow)
-- Category picker — 5 built-in (roof, driveway, front door, garage door, windows) + business-custom categories
+- One-tap AI photo enhance (sharpen/polish without re-composing)
+- Category picker — 21 built-in categories across exterior, backyard/outdoor, and interior + business-custom categories
 - Option picker per category with thumbnail references
 - **Custom prompt** mode on any category — describe a material in plain English (with optional reference image)
 - Generate button with live loading copy (`loadingCopy("Generating", elapsed)`)
@@ -206,15 +215,17 @@ If prompts or models lived in the mobile bundle, every prompt tweak would need a
 - Monthly usage view (calls used / cap, days until reset)
 - Admin tooling — operator creates businesses and links employees
 
-### iOS app (1.0.0)
+### iOS app (1.0.2)
 
 - Email + password login (same Supabase project as web)
 - "Try free" entry point on login screen — 3 free generations with no account
 - Photo source tabs: camera, gallery, address lookup
-- Bottom-sheet category/option picker
+- Bottom-sheet category/option picker (full 21-category catalog, at parity with web)
 - Custom prompt panel
 - Generate flow with haptics and loading-copy feedback
+- Screen stays awake during a render; generation survives app backgrounding (result appears on foreground refetch)
 - Cleanup modal (mirrors web)
+- Enhance modal (mirrors web)
 - House viewer with tap-to-fullscreen lightbox
 - Projects sheet (recent projects)
 - Generation strip (history within a project)
@@ -258,6 +269,7 @@ visualbuild/
 │   │   │   └── api/
 │   │   │       ├── generate/                ← Gemini call + persistence
 │   │   │       ├── preprocess-image/        ← cleanup preview + commit
+│   │   │       ├── enhance-image/           ← photo enhance preview
 │   │   │       ├── shares/                  ← create / revoke share links
 │   │   │       ├── custom-options/          ← per-business custom options
 │   │   │       ├── custom-categories/       ← per-business custom categories
@@ -272,6 +284,7 @@ visualbuild/
 │   │   │   ├── DashboardConfigurator.tsx
 │   │   │   ├── HouseViewer.tsx
 │   │   │   ├── CleanupModal.tsx
+│   │   │   ├── EnhanceModal.tsx
 │   │   │   ├── CustomPromptPanel.tsx
 │   │   │   ├── DownloadMenu.tsx
 │   │   │   ├── AppStoreBadge.tsx     ← shared App Store badge (compact/inline/badge variants)
@@ -304,6 +317,7 @@ visualbuild/
 │   │   ├── CategoryPicker.tsx
 │   │   ├── HouseViewer.tsx
 │   │   ├── CleanupModal.tsx
+│   │   ├── EnhanceModal.tsx
 │   │   ├── CustomPromptPanel.tsx
 │   │   ├── GenerateButton.tsx
 │   │   ├── ProjectsSheet.tsx

@@ -215,7 +215,7 @@ UPPER ZONE — wordmark + launch tag + headline + subhead (top 45%):
   This dominates the upper half — huge type, lots of confidence.
 - Just below the headline (small gap, around 36% from top): subhead
   in muted grey "#717171", Geist Regular, ~28pt, centred, exactly
-  one line: "Photoreal before/after, attached to every quote."
+  one line: "Photoreal before/after — inside and out, on every quote."
 
 MIDDLE ZONE — phone hero (40–82% of canvas):
 - A LARGE photoreal iPhone 15 Pro mockup, rotated exactly 8 degrees
@@ -241,10 +241,10 @@ LOWER ZONE — feature footer (bottom 14%):
   (12 px), then to the right of it a single line of label text in
   near-black "#252525", Geist Bold, all caps, ~14pt with generous
   letter-spacing. The three labels are:
-      "30-SECOND RESULTS"   "ADDRESS LOOKUP"   "BRANDED PDFs"
+      "21 CATEGORIES"   "INSIDE & OUT"   "30-SEC RESULTS"
   Below each label (smaller, Geist Regular, ~11pt, muted grey
-  "#717171"): a one-word context word — respectively "Generate",
-  "Find by address", "Share & ship". The footer reads as a clean
+  "#717171"): a short context word — respectively "Exterior + interior",
+  "Kitchens to roofs", "Generate". The footer reads as a clean
   three-column benefit row.
 - A thin hairline "#E5E5E5" line just above the footer separating it
   from the middle zone — visual frame, not decorative.
@@ -263,51 +263,60 @@ present pulls its weight — no padding-just-to-fill.`,
 
   // ── 04. Result — tilted phone with floating swatches ──────────────
   {
-    key: "screenshot-2-result",
-    filename: "04-screenshot-2-result",
-    description: "Screenshot 2 — Result (tilted phone, floating material swatches)",
+    key: "screenshot-2-interiors",
+    filename: "04-screenshot-2-interiors",
+    description: "Screenshot 2 — Interiors (kitchen before/after, interior material swatches)",
     resizeTo: APP_STORE_SCREENSHOT,
     prompt: `${THEME}
 
 Create a polished App Store marketing screenshot for ${PRODUCT}.
 
-Composition (TILTED-PHONE WITH FLOATING-CHIP layout — different from
-all other screenshots in the set):
+Composition (INTERIOR SPOTLIGHT — light and airy; shows VisualBuild now
+works INSIDE the home, not just the exterior):
 - Portrait orientation, EXACT canvas dimensions 1284×2778 pixels
   (Apple App Store iPhone 6.5"/6.7" screenshot spec — must be these
   exact pixels, no cropping). Aspect ratio is ~9:19.5.
-- Background: flat warm off-white "#FAFAFA", uniform colour across the
-  entire canvas. NO glow, NO spotlight, NO gradient behind the phone.
-  Just a single flat fill.
-- Behind the phone (purely as a flat graphic element, not a glow): a
-  large flat solid brand-blue "#5558FF" circle, about 60% the height
-  of the phone, sitting BEHIND the phone like a hard-edged disc. The
-  circle's edge is sharp, no fade. The phone sits on top of it.
-- Top 30% of canvas: headline in near-black "#252525" (Geist Bold),
-  wrap to 2 lines, centred: "30 seconds. Done."
-- Just below: subhead in muted grey "#717171", one line, centred:
-  "Upload a photo, pick a material, send the visual."
-- Middle / bottom 60%: a photoreal iPhone 15 Pro mockup tilted ~12
-  degrees clockwise (slight 3D rotation, not flat), centred. Soft
-  realistic drop shadow that follows the tilt angle.
-- Inside the phone: a side-by-side before/after of a beige stucco
-  bungalow — left side original brown roof, right side new
-  charcoal-black metal-tile roof. Small brand-blue "AFTER" pill badge
-  on the right.
+- LIGHT THEME: background is flat pure white "#FFFFFF", a single uniform
+  colour across the whole canvas. NO gradient, NO glow, NO spotlight, NO
+  dark areas.
+- Top 8%, centred: a small flat brand-blue "#5558FF" pill chip with
+  pure-white Geist Bold all-caps text "NEW · INTERIORS".
+- Top 12–30%: massive editorial headline in near-black "#252525", Geist
+  Bold, very tight tracking (~ -2%), tight line-height (~0.95), centred,
+  wrapped to exactly 2 lines:
+      Now inside,
+      too.
+- Just below (around 32% from top): subhead in muted grey "#717171",
+  Geist Regular, ~28pt, centred, one line: "Kitchens, floors, walls —
+  not just the outside."
+- Middle / lower 60%: a LARGE photoreal iPhone 15 Pro mockup tilted ~10
+  degrees clockwise (slight 3D rotation, not flat), centred. It sits on
+  a flat solid brand-blue "#5558FF" hard-edged disc (~105% of the phone
+  height, sharp edge, NO glow / NO fade). Subtle drop shadow following
+  the tilt angle.
+- Inside the phone screen: a photoreal before/after of a KITCHEN
+  interior. LEFT half: a dated kitchen with worn honey-oak cabinets and
+  old speckled laminate countertops. RIGHT half: the SAME kitchen, same
+  camera angle, transformed with crisp matte-white shaker cabinets and
+  white marble-look quartz countertops. Thin pure-white vertical divider
+  down the centre. Small white "BEFORE" pill badge top-left of the
+  screen, small brand-blue "AFTER" pill badge top-right.
 
-Stickers / decoration (a key visual difference from the other shots):
-- Three floating material swatch chips arranged around the phone,
-  each ~120px × 140px: one to the upper-left of the phone (a small
-  black-asphalt-shingle texture sample on a white card with the label
-  "Black Asphalt"), one to the lower-right (red metal tile sample,
-  label "Red Metal"), one mid-left (concrete texture, label
-  "Concrete"). Each chip has a white background, hairline border
-  "#E5E5E5", rounded corners, soft shadow. They look like cards
-  hovering at slightly different depths.
-- A curved thin brand-blue arrow with a small arrowhead pointing from
-  the "Black Asphalt" chip toward the phone screen, like an annotation.
+Stickers / decoration:
+- THREE floating interior material swatch cards around the phone, each
+  ~120×140 px, white background, hairline "#E5E5E5" border, rounded
+  corners, small drop shadow, slight rotation (±5°). Each shows a small
+  photoreal material sample at the top and a Geist Bold near-black label
+  at the bottom:
+    • upper-left of phone:  pale oak plank flooring, label "Oak Floor"
+    • mid-right of phone:   white quartz with soft grey veining, "Quartz"
+    • lower-left of phone:  warm grey shaker cabinet door, "Shaker Cabinet"
+- A thin curved brand-blue annotation arrow from the "Shaker Cabinet"
+  card pointing toward the phone screen.
 
-Premium, slightly playful — like a Linear product launch graphic.`,
+ABSOLUTELY NO gradients, no glow, no dark background — keep it bright and
+white. Premium, clean, clearly an interior shot distinct from the
+exterior screenshots.`,
   },
 
   // ── 05. Address lookup — map background ───────────────────────────
@@ -359,54 +368,54 @@ Premium, map-themed, distinct from the other screenshots in the set.`,
 
   // ── 06. Custom prompt — split-screen with text excerpts ───────────
   {
-    key: "screenshot-4-prompt",
-    filename: "06-screenshot-4-custom-prompt",
-    description: "Screenshot 4 — Custom prompt (split layout with text excerpts)",
+    key: "screenshot-4-enhance",
+    filename: "06-screenshot-4-enhance",
+    description: "Screenshot 4 — Enhance (soft/grainy → sharp before/after, Enhance button)",
     resizeTo: APP_STORE_SCREENSHOT,
     prompt: `${THEME}
 
 Create a polished App Store marketing screenshot for ${PRODUCT}.
 
-Composition (SPLIT LAYOUT — phone on right, text excerpts on left, no
-other screenshot uses this):
+Composition (ENHANCE — shows the new tool that sharpens a soft, low-res,
+or grainy photo into a crisp one before generating):
 - Portrait orientation, EXACT canvas dimensions 1284×2778 pixels
   (Apple App Store iPhone 6.5"/6.7" screenshot spec — must be these
   exact pixels, no cropping). Aspect ratio is ~9:19.5.
-- Background: pure white "#FFFFFF" on the left half, flat brand-blue
-  "#5558FF" on the right half, divided by a HARD straight diagonal
-  edge running from approximately the top-right corner area down to
-  the bottom-left area. Sharp, knife-cut seam — no fade, no blur, no
-  gradient between the two colours.
-- Top 25%: full-width headline area. On the left/white side, the word
-  "Any" in near-black; on the right/brand-blue side, "material" in
-  white — both Geist Bold, very large, the headline reading "Any
-  material. Any finish." across the seam. Wrap as needed.
-- Just below the headline: subhead "Describe it — we render it." in
-  Geist Regular, near-black on white, centred under "Any".
-- Right side bottom 65%: a photoreal iPhone 15 Pro mockup, viewed
-  slightly tilted (5° counter-clockwise), partially extending off the
-  right edge of the canvas (about 15% bleed).
-- Inside the phone: the custom-prompt UI. A multi-line text input at
-  the top containing the words "matte black metal roof with subtle
-  weathering and slate-grey trim". Below the input: a before/after
-  result of a craftsman-style house showing the prompt rendered as a
-  new dark metal roof. A small brand-blue "Custom" pill badge in the
-  corner of the after image.
+- LIGHT THEME: background is flat warm off-white "#FAFAFA", a single
+  uniform colour across the whole canvas. NO gradient, NO glow, NO dark
+  areas.
+- Top 8%, centred: a small flat brand-blue "#5558FF" pill chip with
+  pure-white Geist Bold all-caps text "NEW · ENHANCE".
+- Top 12–28%: massive Geist Bold near-black "#252525" headline, very
+  tight tracking, tight line-height, centred, wrapped to exactly 2 lines:
+      Rough photo?
+      Fixed.
+- Just below (around 30% from top): subhead in muted grey "#717171",
+  Geist Regular, ~28pt, centred, one line: "Enhance sharpens soft,
+  blurry, or grainy shots first."
+- Middle / lower 60%: a LARGE photoreal iPhone 15 Pro mockup, straight-on,
+  centred, sitting on a flat white "#FFFFFF" hard-edged rounded card
+  (~110% of the phone size, hairline "#E5E5E5" border, NO glow). Subtle
+  drop shadow.
+- Inside the phone screen: a before/after of the SAME house-exterior
+  photo. LEFT half is visibly SOFT — blurry, low-resolution, slightly
+  grainy and dim, clearly a bad phone snapshot. RIGHT half is the SAME
+  framing but razor-sharp, crisp, clean and well-exposed. Thin pure-white
+  vertical divider down the centre. Small grey "BLURRY" pill badge
+  top-left of the screen, small brand-blue "ENHANCED" pill badge
+  top-right. Directly below the image inside the phone: a prominent
+  full-width brand-blue button with pure-white Geist Bold text "Enhance"
+  and a small white sparkle / magic-wand icon to the left of the label.
 
-Stickers / decoration (left half — feels like sticky-notes pinned to
-the white wall):
-- Three small white speech-bubble / sticky-note style stickers
-  scattered on the left side, each containing a different example
-  prompt in near-black handwritten-style text. Examples to use:
-  • "charcoal limestone with copper trim"
-  • "reclaimed barn-wood siding"
-  • "weathered terracotta tile"
-  Each sticker has a slight rotation (like ±5°), soft drop shadow,
-  rounded corners.
-- A thin brand-blue arrow doodle hand-drawn from one of the sticker
-  notes pointing toward the phone's text input.
+Stickers / decoration:
+- A single magnifier-glass sticker (thin near-black outline, white fill
+  lens, soft drop shadow), ~90×90 px, hovering over the seam between the
+  blurry and sharp halves, visually "revealing" the sharp side. No other
+  stickers.
 
-Editorial, split-layout, distinct from the centred-phone screenshots.`,
+ABSOLUTELY NO gradients, no glow, no dark background — bright and light.
+The before/after contrast must clearly read as SOFT → SHARP. Premium,
+crisp, distinct from the other shots.`,
   },
 
   // ── 07. Share / Download — chat-style speech-bubble overlay ───────
@@ -455,68 +464,53 @@ Stickers / decoration (the distinguishing element):
 Editorial, conversational, distinct from every other shot.`,
   },
 
-  // ── 08. NEW — Power features triptych (Usage + Categories + Projects)
+  // ── 08. Category breadth — 21 categories grid, inside & out ───────
   {
-    key: "screenshot-6-power",
-    filename: "08-screenshot-6-power-features",
-    description: "Screenshot 6 — Power features (Usage + Categories + Projects, triptych)",
+    key: "screenshot-6-categories",
+    filename: "08-screenshot-6-categories",
+    description: "Screenshot 6 — Category breadth (white tile grid, exterior + interior, custom prompt)",
     resizeTo: APP_STORE_SCREENSHOT,
     prompt: `${THEME}
 
 Create a polished App Store marketing screenshot for ${PRODUCT}.
 
-Composition (TRIPTYCH layout — three smaller phone mockups fanned in a
-row, NONE of the other screenshots use this):
+Composition (CATEGORY GRID — shows the breadth: 21 built-in categories
+across exterior, outdoor AND interior, plus custom prompt):
 - Portrait orientation, EXACT canvas dimensions 1284×2778 pixels
   (Apple App Store iPhone 6.5"/6.7" screenshot spec — must be these
   exact pixels, no cropping). Aspect ratio is ~9:19.5.
-- Background: pure white "#FFFFFF" with a thick brand-blue
-  ("#5558FF") horizontal band running across the centre third of the
-  canvas (about 35% of canvas height). The three phones sit in front
-  of that band.
-- Top 22% of canvas (above the blue band): bold Geist headline in
-  near-black, centred, wrap to 2 lines: "Built for the whole crew."
-- Just below the headline (still above the band): subhead in muted
-  grey, one line: "Track usage, manage categories, share every
-  project."
-- Centre band (the brand-blue band area): three iPhone 15 Pro mockups
-  in a row, slightly fanned — the centre phone fully upright, the
-  left phone tilted ~10° counter-clockwise, the right phone tilted
-  ~10° clockwise. The centre phone sits slightly forward (larger,
-  closer to viewer); the side phones sit slightly back / smaller.
-  Soft drop shadows.
-- Phone screens (left → centre → right):
-  • LEFT phone — Usage screen. Shows a clean stats card: a big
-    number like "47 / 150" with the words "generations this month"
-    below it, a horizontal brand-blue progress bar at about 30%, and
-    a small team-members list below showing 3 avatar circles with
-    names + usage counts beside each.
-  • CENTRE phone — Categories management. Shows a collapsible
-    accordion list — visible rows include "Roof" (expanded, with
-    small thumbnail squares + toggle switches in the on/brand-blue
-    state), "Driveway", "Front Door" (collapsed rows). A "Custom
-    categories" header at the bottom of the visible area with a
-    small "+ Add" pill.
-  • RIGHT phone — Projects sheet. A vertical list of project rows,
-    each with a small 56×42 thumbnail of a different house, the
-    project name (e.g. "401 Oak St", "Maple Ave", "Riverside Dr"),
-    a generation count subtitle, and a small pencil-edit icon on the
-    right. A "+ New" pill at the very top.
-- Bottom 20% (below the blue band): a thin white footer area with
-  three centred icon+label captions (laid out in a row, evenly
-  spaced): a small bar-chart icon labelled "Usage", a stacked-tile
-  icon labelled "Categories", a folder icon labelled "Projects".
-  All icons in near-black, labels in muted grey, Geist Regular.
+- LIGHT THEME: background is flat pure white "#FFFFFF", a single uniform
+  colour across the whole canvas. NO gradient, NO glow, NO dark band, NO
+  dark areas.
+- Top 9%, centred: a small flat brand-blue "#5558FF" pill chip with
+  pure-white Geist Bold all-caps text "21 CATEGORIES".
+- Top 13–30%: massive Geist Bold near-black "#252525" headline, very
+  tight tracking, tight line-height, centred, wrapped to exactly 2 lines:
+      The whole
+      house.
+- Just below (around 32% from top): subhead in muted grey "#717171",
+  Geist Regular, ~28pt, centred, one line: "Exterior, outdoor and
+  interior — inside and out."
+- Middle 36–86%: a clean 3-column × 4-row grid of rounded "category
+  tiles" (12 tiles visible), evenly spaced with generous gutters. Each
+  tile is a white card with a hairline "#E5E5E5" border, rounded 18px
+  corners, a small photoreal MATERIAL thumbnail filling the top ~70% of
+  the tile, and a Geist Bold near-black label band across the bottom.
+  Use a mix of exterior + interior to show range. Tiles by row:
+      Row 1: "Roof", "Siding", "Front Door"
+      Row 2: "Driveway", "Deck", "Pool"
+      Row 3: "Flooring", "Kitchen Cabinets", "Countertops"
+      Row 4: "Interior Walls", "Stairs", "Carpet"
+  The six INTERIOR tiles (rows 3 and 4) each carry a tiny flat brand-blue
+  "INTERIOR" corner tag in the top-left of the thumbnail to highlight the
+  new additions.
+- Bottom ~9%: a single centred full-width pill button with a WHITE fill,
+  a 2px brand-blue "#5558FF" border, and brand-blue Geist Bold text
+  reading "+ Custom Prompt — describe anything else".
 
-Stickers / decoration:
-- A small star/sparkle sticker (4-pointed star) in brand blue
-  positioned next to the centre phone's top-right corner, like
-  highlighting a feature.
-- Two thin curved white lines on the brand-blue band that look like
-  abstract orbit / motion paths, suggesting the three phones are part
-  of one connected system.
-
-Editorial, feature-overview, distinct from every prior shot.`,
+ABSOLUTELY NO gradients, no glow, no dark background. The grid must look
+like a real, premium category picker. Bright, light, confident — clearly
+communicates wide coverage from roofs to kitchens.`,
   },
 
   // ─────────────────────────────────────────────────────────────────
@@ -569,23 +563,23 @@ wider iPad canvas to put the copy alongside the device):
         not a pitch.
   • Just below: Geist Regular subhead in muted grey "#717171",
     left-aligned, ~32pt, wrap to 2 lines: "Photoreal before/after of
-    the customer's house, attached to every quote."
+    the customer's house — inside and out, on every quote."
   • Below that, a vertical stack of three small feature bullets — each
     a brand-blue dot followed by Geist Bold near-black text + Geist
     Regular grey context word. The three rows:
+        "21 CATEGORIES"        Exterior + interior
+        "INSIDE & OUT"          Kitchens to roofs
         "30-SECOND RESULTS"   Generate
-        "ADDRESS LOOKUP"       Find by address
-        "BRANDED PDFs"          Share & ship
 
 ABSOLUTELY NO gradients, no glow, no second phone, no extra stickers.
 Premium, modern, restrained.`,
   },
 
-  // ── iPad 02. Result — phone centred with floating swatches ────────
+  // ── iPad 02. Interiors — kitchen before/after + interior swatches ─
   {
-    key: "ipad-screenshot-2-result",
-    filename: "02-result",
-    description: "iPad Result — phone centred with floating material chips around it",
+    key: "ipad-screenshot-2-interiors",
+    filename: "02-interiors",
+    description: "iPad Interiors — kitchen before/after, interior material chips around phone",
     resizeTo: IPAD_SCREENSHOT,
     outputSubdir: "ipad",
     prompt: `${THEME}
@@ -593,39 +587,46 @@ Premium, modern, restrained.`,
 Create a polished App Store marketing screenshot for ${PRODUCT} sized
 for the Apple App Store iPad 13" PORTRAIT slot.
 
-Composition (CENTRED PHONE + FLOATING MATERIAL CHIPS — exploits the
-wider iPad canvas to fan more chips around the device than the iPhone
-version could):
+Composition (INTERIOR SPOTLIGHT — exploits the wider iPad canvas to fan
+more interior material chips around the device; shows VisualBuild now
+works INSIDE the home):
 - Portrait, EXACT 2064×2752 px (iPad 12.9"/13" spec, 3:4 aspect).
-- Background: flat warm off-white "#FAFAFA" uniform across the canvas.
-- Top 18% area, centred: bold Geist headline in near-black "#252525",
-  one line: "30 seconds. Done."
+- LIGHT THEME: background flat pure white "#FFFFFF", uniform across the
+  canvas. NO gradient, NO glow, NO dark areas.
+- Top 11% area, centred: a small flat brand-blue "#5558FF" pill chip
+  with pure-white Geist Bold all-caps text "NEW · INTERIORS", and below
+  it a bold Geist headline in near-black "#252525", one line: "Now
+  inside, too."
 - Just below: Geist Regular subhead in muted grey "#717171", one line,
-  centred: "Upload a photo, pick a material, send the visual."
-- Middle 65%: a photoreal iPhone 15 Pro mockup, tilted 12° clockwise,
-  perfectly centred horizontally. About 50% of canvas width. Flat
-  brand-blue "#5558FF" hard-edged solid circle behind the phone (~110%
-  of phone height in diameter, no glow). Subtle drop shadow.
-- Inside the phone: side-by-side before/after of a beige stucco
-  bungalow — left brown roof, right new charcoal-black metal-tile
-  roof, brand-blue "AFTER" pill on the right.
-- FIVE floating material swatch cards arranged around the phone
-  (more than the iPhone version which only had 3), exploiting the
-  extra horizontal real estate. Each card ~160×190 px: white
-  background, hairline "#E5E5E5" border, rounded corners, small drop
-  shadow, slight rotation (±5°). Each card shows a small material
-  texture sample at the top and a label at the bottom:
-    • upper-left of phone:  black asphalt shingle, "Black Asphalt"
-    • upper-right of phone: warm red metal tile, "Red Metal Tile"
-    • mid-left of phone:    grey concrete, "Concrete"
-    • mid-right of phone:   tan brick paver, "Brick Pavers"
-    • lower-left of phone:  natural stone, "Stone Pavers"
-- Two thin curved brand-blue arrows annotating from "Black Asphalt"
-  card and "Red Metal Tile" card toward the phone screen.
-- Bottom 6% centred: small Geist Bold near-black caption "Pick any
-  material. We render it on the customer's actual house."
+  centred: "Kitchens, floors, walls — not just the outside."
+- Middle 60%: a photoreal iPhone 15 Pro mockup, tilted 10° clockwise,
+  perfectly centred horizontally, about 50% of canvas width. Flat
+  brand-blue "#5558FF" hard-edged solid disc behind the phone (~105% of
+  phone height, no glow). Subtle drop shadow.
+- Inside the phone: a before/after of a KITCHEN interior — LEFT half a
+  dated kitchen with worn honey-oak cabinets and old laminate counters;
+  RIGHT half the SAME kitchen transformed with matte-white shaker
+  cabinets and white marble-look quartz countertops. White divider down
+  the centre, white "BEFORE" pill top-left, brand-blue "AFTER" pill
+  top-right.
+- FIVE floating interior material swatch cards arranged around the phone
+  (more than the iPhone version's three), exploiting the extra
+  horizontal real estate. Each card ~160×190 px: white background,
+  hairline "#E5E5E5" border, rounded corners, small drop shadow, slight
+  rotation (±5°). Each shows a small material sample at the top and a
+  label at the bottom:
+    • upper-left of phone:  pale oak plank flooring, "Oak Floor"
+    • upper-right of phone: white quartz with grey veining, "Quartz"
+    • mid-left of phone:    warm grey shaker cabinet door, "Shaker"
+    • mid-right of phone:   soft sage painted wall, "Wall Colour"
+    • lower-left of phone:  beige plush carpet, "Carpet"
+- Two thin curved brand-blue arrows annotating from the "Shaker" card
+  and the "Quartz" card toward the phone screen.
+- Bottom 6% centred: small Geist Bold near-black caption "Now 21
+  categories — inside and out, on the customer's actual home."
 
-NO gradients, no glow, no second phone. Premium, modern, well-filled.`,
+NO gradients, no glow, no dark background, no second phone. Bright,
+light, premium and well-filled.`,
   },
 
   // ── iPad 03. Address — phone centred on map background ────────────
@@ -674,11 +675,11 @@ NO gradients, no glow. Map background should feel like flat
 illustrated art, NOT a screenshot of a real map app.`,
   },
 
-  // ── iPad 04. Custom prompt — split layout with bigger copy area ───
+  // ── iPad 04. Enhance — soft → sharp before/after, big copy area ───
   {
-    key: "ipad-screenshot-4-custom-prompt",
-    filename: "04-custom-prompt",
-    description: "iPad Custom prompt — diagonal split, phone right, sticky-note prompts left",
+    key: "ipad-screenshot-4-enhance",
+    filename: "04-enhance",
+    description: "iPad Enhance — soft/grainy → sharp before/after with Enhance button",
     resizeTo: IPAD_SCREENSHOT,
     outputSubdir: "ipad",
     prompt: `${THEME}
@@ -686,41 +687,40 @@ illustrated art, NOT a screenshot of a real map app.`,
 Create a polished App Store marketing screenshot for ${PRODUCT} sized
 for the Apple App Store iPad 13" PORTRAIT slot.
 
-Composition (DIAGONAL SPLIT — phone on right, sticky-note prompt
-samples on left, larger and more breathing room than the iPhone
-version):
+Composition (ENHANCE — shows the new tool that sharpens a soft, low-res,
+or grainy photo into a crisp one before generating; uses the wider iPad
+canvas to make the soft→sharp contrast big and obvious):
 - Portrait, EXACT 2064×2752 px (iPad 12.9"/13" spec, 3:4 aspect).
-- Background: pure white "#FFFFFF" on the left half, flat brand-blue
-  "#5558FF" on the right half, divided by a HARD straight diagonal
-  edge running from roughly the top-right area down to the bottom-left
-  area. Sharp knife-cut seam — no fade, no gradient.
-- Top 20% spanning the full width: huge headline "Any material. Any
-  finish." in Geist Bold. The word "Any" reads in near-black on the
-  white side and the word "material." crosses over onto the brand-blue
-  side where it's in pure white. Headline straddles the diagonal seam.
-- Just below the headline (still spanning width): Geist Regular subhead
-  in near-black on the white side reading "Describe it — we render it."
-- LEFT half of the canvas (below the title zone): four sticky-note
-  style cards scattered freely, each containing an example prompt in
-  handwritten-feel near-black text. Each sticker ~360×220 px, white
-  background, soft drop shadow, rounded corners, slight rotation (±6°).
-  Examples to use (four examples since iPad has more room):
-    • "charcoal limestone with copper trim"
-    • "reclaimed barn-wood siding"
-    • "weathered terracotta tile"
-    • "matte black metal with brushed aluminium accents"
-  Plus one thin hand-drawn brand-blue arrow doodle from one of the
-  notes pointing toward the phone's text input.
-- RIGHT half / bottom 70%: a photoreal iPhone 15 Pro mockup, tilted
-  ~6° counter-clockwise, partially extending off the right edge of the
-  canvas (~10% bleed). Inside: the custom-prompt UI — multi-line text
-  input at the top with the text "matte black metal roof with subtle
-  weathering and slate-grey trim", below it a before/after of a
-  craftsman house showing the prompt rendered as a new dark metal
-  roof, brand-blue "Custom" pill badge on the after.
+- LIGHT THEME: background flat warm off-white "#FAFAFA", uniform across
+  the canvas. NO gradient, NO glow, NO dark areas.
+- Top 12% area, centred: a small flat brand-blue "#5558FF" pill chip
+  with pure-white Geist Bold all-caps text "NEW · ENHANCE", and below it
+  a huge Geist Bold near-black "#252525" headline, one line: "Rough
+  photo? Fixed."
+- Just below: Geist Regular subhead in muted grey "#717171", one line,
+  centred: "Enhance sharpens soft, blurry, or grainy shots first."
+- Middle 60%: a photoreal iPhone 15 Pro mockup, straight-on, centred
+  horizontally, about 50% of canvas width, sitting on a flat white
+  "#FFFFFF" hard-edged rounded card (~110% of phone, hairline "#E5E5E5"
+  border, no glow). Subtle drop shadow.
+- Inside the phone: a before/after of the SAME house-exterior photo —
+  LEFT half visibly SOFT, blurry, low-resolution, grainy and dim; RIGHT
+  half the SAME framing but razor-sharp, crisp and well-exposed. White
+  divider down the centre, grey "BLURRY" pill top-left, brand-blue
+  "ENHANCED" pill top-right. Below the image inside the phone: a
+  prominent full-width brand-blue button with pure-white Geist Bold text
+  "Enhance" and a small white sparkle / magic-wand icon.
+- To the LEFT of the phone, a vertical stack of three small white cards
+  (each ~360×140 px, hairline border, rounded corners, soft shadow),
+  each pairing a tiny icon with a Geist Bold near-black label + grey
+  subtext: "Sharper detail / recovers soft edges", "Less grain / cleans
+  noise", "Better light / fixes dim photos".
+- A large magnifier-glass sticker (thin near-black outline, white lens,
+  soft drop shadow), ~150×150 px, hovering over the seam between the
+  blurry and sharp halves, visually "revealing" the sharp side.
 
-NO gradient between the white and brand-blue halves — knife edge only.
-Editorial, distinctive.`,
+NO gradients, no glow, no dark background. The before/after must clearly
+read as SOFT → SHARP. Editorial, distinctive, bright and light.`,
   },
 
   // ── iPad 05. Share — phone with chat-bubble overlay ───────────────
@@ -764,11 +764,11 @@ bubbles arrayed around the phone since there's more room):
 NO gradients, no glow. Conversational, distinctive.`,
   },
 
-  // ── iPad 06. Power features — triptych, larger and richer ─────────
+  // ── iPad 06. Category breadth — big tile grid, inside & out ───────
   {
-    key: "ipad-screenshot-6-power",
-    filename: "06-power-features",
-    description: "iPad Power features — three larger fanned phones on brand band",
+    key: "ipad-screenshot-6-categories",
+    filename: "06-categories",
+    description: "iPad Category breadth — big white tile grid, exterior + interior, custom prompt",
     resizeTo: IPAD_SCREENSHOT,
     outputSubdir: "ipad",
     prompt: `${THEME}
@@ -776,45 +776,38 @@ NO gradients, no glow. Conversational, distinctive.`,
 Create a polished App Store marketing screenshot for ${PRODUCT} sized
 for the Apple App Store iPad 13" PORTRAIT slot.
 
-Composition (THREE FANNED PHONES — iPad version makes the phones
-larger and the icon footer richer):
+Composition (CATEGORY GRID — uses the wider iPad canvas for a bigger,
+richer grid showing the breadth: 21 built-in categories across exterior,
+outdoor AND interior, plus custom prompt):
 - Portrait, EXACT 2064×2752 px (iPad 12.9"/13" spec, 3:4 aspect).
-- Background: pure white "#FFFFFF" with a thick flat brand-blue
-  "#5558FF" horizontal band running across the centre third of the
-  canvas (~35% of canvas height). Hard edges on the band, no fade.
-- Top 18%: bold Geist headline in near-black, centred, wrap to 2
-  lines: "Built for the whole crew."
-- Just below: Geist Regular subhead in muted grey, one line: "Track
-  usage, manage categories, and share every project."
-- Centre band area: three iPhone 15 Pro mockups in a row, fanned —
-  centre phone fully upright and slightly larger / closer; left phone
-  tilted ~12° counter-clockwise and slightly behind; right phone
-  tilted ~12° clockwise and slightly behind. Soft drop shadows.
-- Phone screens (left → centre → right):
-  • LEFT — Usage screen: big "47 / 150" stat, "generations this
-    month" subtitle, brand-blue progress bar at ~30%, three avatar
-    rows below with names + usage counts.
-  • CENTRE — Categories management: collapsible accordion list with
-    "Roof" expanded (thumbnail squares + toggle switches in the
-    on/brand-blue state), other rows collapsed.
-  • RIGHT — Projects sheet: vertical list of project rows with small
-    thumbnails of houses, project names ("401 Oak St", "Maple Ave",
-    "Riverside Dr"), generation counts, edit icons. "+ New" pill at
-    the top.
-- Bottom 18% (below the brand band): a row of FOUR centred icon+label
-  captions evenly spaced (iPad has more room than iPhone's three):
-    • bar-chart icon — "Usage" / "Monthly cap"
-    • stacked-tile icon — "Categories" / "Built-in + custom"
-    • folder icon — "Projects" / "Rename, share, delete"
-    • person-group icon — "Team" / "Unlimited members"
-  Icons near-black, primary labels Geist Bold near-black, secondary
-  labels Geist Regular muted grey.
+- LIGHT THEME: background flat pure white "#FFFFFF", uniform across the
+  canvas. NO gradient, NO glow, NO dark band, NO dark areas.
+- Top 9%, centred: a small flat brand-blue "#5558FF" pill chip with
+  pure-white Geist Bold all-caps text "21 CATEGORIES", and below it a
+  bold Geist headline in near-black "#252525", one line: "The whole
+  house."
+- Just below: Geist Regular subhead in muted grey "#717171", one line,
+  centred: "Exterior, outdoor and interior — inside and out."
+- Middle 14–86%: a clean 4-column × 4-row grid of rounded "category
+  tiles" (16 tiles visible), evenly spaced with generous gutters. Each
+  tile is a white card with a hairline "#E5E5E5" border, rounded 20px
+  corners, a small photoreal MATERIAL thumbnail filling the top ~70% of
+  the tile, and a Geist Bold near-black label band across the bottom.
+  Tiles by row (mix exterior + interior to show range):
+      Row 1: "Roof", "Siding", "Windows", "Front Door"
+      Row 2: "Driveway", "Walkway", "Deck", "Pool"
+      Row 3: "Landscaping", "Fence", "Patio", "Garage Door"
+      Row 4: "Flooring", "Kitchen Cabinets", "Countertops", "Stairs"
+  The four INTERIOR tiles in Row 4 each carry a tiny flat brand-blue
+  "INTERIOR" corner tag in the top-left of the thumbnail to highlight the
+  new additions.
+- Bottom ~8%: a single centred pill button (about 60% canvas width) with
+  a WHITE fill, a 2px brand-blue "#5558FF" border, and brand-blue Geist
+  Bold text reading "+ Custom Prompt — describe anything else".
 
-Decorative: one small brand-blue four-pointed star sticker next to the
-centre phone's top-right; two thin curved white lines on the brand
-band suggesting connection / orbit between the three phones.
-
-NO gradients. Editorial, feature-overview, premium.`,
+NO gradients, no glow, no dark background. The grid must look like a
+real, premium category picker. Bright, light, confident — clearly
+communicates wide coverage from roofs to kitchens.`,
   },
 ];
 

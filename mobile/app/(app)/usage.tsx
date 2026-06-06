@@ -10,6 +10,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import { apiFetch } from "@/lib/api";
+import { UsageCharts } from "@/components/UsageCharts";
 import type { GetUsageResponse } from "@shared/api-types";
 
 function daysUntilReset(): { days: number; resetLabel: string } {
@@ -87,6 +88,10 @@ export default function UsageScreen() {
       ? Math.min(100, Math.round((data.thisMonth / data.cap) * 100))
       : 0;
   const { days, resetLabel } = daysUntilReset();
+  const monthLabel = new Date().toLocaleString("en-US", {
+    month: "long",
+    timeZone: "UTC",
+  });
   const employeesSorted = [...data.employees].sort((a, b) => b.used - a.used);
 
   return (
@@ -150,6 +155,13 @@ export default function UsageScreen() {
             </Text>
           ) : null}
         </View>
+
+        <UsageCharts
+          monthly={data.monthlyTrend ?? []}
+          daily={data.daily ?? []}
+          byCategory={data.byCategory ?? []}
+          monthLabel={monthLabel}
+        />
 
         <View className="rounded-2xl border border-border overflow-hidden">
           <View className="border-b border-border px-4 py-3">

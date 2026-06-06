@@ -6,22 +6,29 @@ import { ChevronUp, Download, FileText, Image as ImageIcon, Loader2, X } from "l
 import { cn } from "@/lib/utils";
 
 export type DownloadMode = "image" | "pdf";
+export type DownloadOptions = { includeEstimate: boolean; country: "US" | "CA" };
 
 const STORAGE_KEY = "vb.downloadMode";
+const ESTIMATE_KEY = "vb.pdfIncludeEstimate";
+const COUNTRY_KEY = "vb.pdfEstimateCountry";
 const POPOVER_MARGIN = 8; // px between trigger and popover
 
 type Props = {
   size: "sm" | "md";
-  onDownload: (mode: DownloadMode) => void | Promise<void>;
+  onDownload: (mode: DownloadMode, opts?: DownloadOptions) => void | Promise<void>;
   disabled?: boolean;
+  // When true, the PDF option offers an "Include cost estimate" toggle.
+  estimateAvailable?: boolean;
 };
 
 type Coords = { top: number; left: number; placement: "above" | "below" };
 
-export default function DownloadMenu({ size, onDownload, disabled }: Props) {
+export default function DownloadMenu({ size, onDownload, disabled, estimateAvailable }: Props) {
   const [mode, setMode] = useState<DownloadMode>("image");
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [includeEstimate, setIncludeEstimate] = useState(false);
+  const [country, setCountry] = useState<"US" | "CA">("US");
   const [coords, setCoords] = useState<Coords | null>(null);
   const [mounted, setMounted] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -30,12 +37,29 @@ export default function DownloadMenu({ size, onDownload, disabled }: Props) {
   // Portals need a real DOM. Mount marker so SSR doesn't try to render the portal.
   useEffect(() => setMounted(true), []);
 
-  // Hydrate the persisted choice once on mount so the menu can highlight it.
+  // Hydrate the persisted choices once on mount so the menu reflects them.
   useEffect(() => {
     if (typeof window === "undefined") return;
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored === "pdf" || stored === "image") setMode(stored);
+    if (window.localStorage.getItem(ESTIMATE_KEY) === "1") setIncludeEstimate(true);
+    const c = window.localStorage.getItem(COUNTRY_KEY);
+    if (c === "US" || c === "CA") setCountry(c);
   }, []);
+
+  function toggleEstimate(next: boolean) {
+    setIncludeEstimate(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(ESTIMATE_KEY, next ? "1" : "0");
+    }
+  }
+
+  function pickCountry(next: "US" | "CA") {
+    setCountry(next);
+    if (typeof window !== "undefined") {
+      window.localStorage.setItem(COUNTRY_KEY, next);
+    }
+  }
 
   // Compute popover position relative to the viewport when it opens.
   const isMobile = typeof window !== "undefined" && window.matchMedia("(max-width: 639px)").matches;
@@ -107,7 +131,11 @@ export default function DownloadMenu({ size, onDownload, disabled }: Props) {
     setOpen(false);
     setBusy(true);
     try {
-      await onDownload(next);
+      const opts: DownloadOptions | undefined =
+        next === "pdf"
+          ? { includeEstimate: !!estimateAvailable && includeEstimate, country }
+          : undefined;
+      await onDownload(next, opts);
     } finally {
       setBusy(false);
     }
@@ -131,10 +159,43 @@ export default function DownloadMenu({ size, onDownload, disabled }: Props) {
       <MenuItem
         icon={<FileText className="size-4" aria-hidden />}
         title="PDF (before & after)"
-        description="A4 landscape, side-by-side"
+        description={
+          estimateAvailable && includeEstimate
+            ? "A4 landscape + cost estimate page"
+            : "A4 landscape, side-by-side"
+        }
         active={mode === "pdf"}
         onClick={() => pick("pdf")}
       />
+      {estimateAvailable && (
+        <div className="border-t border-border px-4 py-3">
+          <label className="flex cursor-pointer items-center gap-2.5 text-sm font-medium">
+            <input
+              type="checkbox"
+              checked={includeEstimate}
+              onChange={(e) => toggleEstimate(e.target.checked)}
+              className="size-4 accent-[var(--brand)]"
+            />
+            Include cost estimate
+          </label>
+          {includeEstimate && (
+            <div className="mt-2 flex items-center gap-2 pl-[26px] text-xs text-muted-foreground">
+              Region
+              <select
+                value={country}
+                onChange={(e) => pickCountry(e.target.value as "US" | "CA")}
+                className="rounded-md border border-border bg-card px-2 py-1 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-brand"
+              >
+                <option value="US">US (USD)</option>
+                <option value="CA">CA (CAD)</option>
+              </select>
+            </div>
+          )}
+          <p className="mt-1.5 text-[11px] text-muted-foreground">
+            Adds a second page with materials + labor ranges.
+          </p>
+        </div>
+      )}
     </>
   );
 
