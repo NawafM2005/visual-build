@@ -49,6 +49,11 @@ yarn-error.log*
 .env*
 !.env*.example
 
+# service-account / credentials JSON (never commit secrets)
+**/credentials.json
+**/service-account*.json
+**/*-service-account.json
+
 # vercel
 .vercel
 

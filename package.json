@@ -11,7 +11,8 @@
     "web:test": "pnpm --filter web test",
     "mobile:start": "pnpm --filter mobile start",
     "mobile:ios": "pnpm --filter mobile ios",
-    "mobile:android": "pnpm --filter mobile android"
+    "mobile:android": "pnpm --filter mobile android",
+    "scrape": "pnpm --filter scraper scrape"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

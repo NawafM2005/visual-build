@@ -13,7 +13,7 @@ export type FaqItem = {
 
 export const PLAN: Plan = {
   name: "Business",
-  monthly: 199,
+  monthly: 150,
   generations: 150,
   features: [
     "150 generations / month — shared across your whole team",

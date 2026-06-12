@@ -429,7 +429,22 @@ eas submit -p ios --latest
 
 ---
 
-## 13. Future ideas (not built)
+## 13. Lead scraper (Google Maps → Sheets)
+
+Standalone CLI in the `scraper/` workspace package — used for outreach/advertising,
+not part of the customer-facing app. Given a location and business types (default:
+contractor trades), it scrapes Google Maps via Playwright for name/phone/website/
+address/rating, crawls each business website for a contact email, and appends the
+results to a Google Sheet (service account) plus a local JSON backup.
+
+- Run from the repo root: `pnpm scrape -- --location "Austin, TX" [--types …] [--max N]`.
+- It drives a real browser, so it runs locally/on a worker — **never** on Vercel.
+- Re-runs dedupe against the existing sheet rows (only net-new leads are appended).
+- Setup + flags: `scraper/README.md`. Secrets live in `scraper/.env.local` (git-ignored).
+
+---
+
+## 14. Future ideas (not built)
 
 - Stripe billing + self-serve signup + email invites
 - Per-business branding on share pages
@@ -447,7 +462,7 @@ Any of these is proposed as a new stage before code lands — scope stays tight.
 
 ---
 
-## 14. Quick links
+## 15. Quick links
 
 - **iOS app on the App Store:** https://apps.apple.com/us/app/visualbuild-home-previews/id6770316632
 - **Marketing site:** https://visualbuild.app
