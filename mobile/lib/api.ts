@@ -7,28 +7,57 @@ if (!API_BASE) {
 
 export type ApiError = { error: string; status: number; code?: string };
 
+// Returns the current access token, forcing a refresh if there isn't one. On a
+// cold start the session is restored from AsyncStorage asynchronously; if a
+// request fires before that settles, getSession() can come back empty. Rather
+// than send an unauthenticated request, refresh once to materialize a token.
+async function getAccessToken(forceRefresh = false): Promise<string | null> {
+  if (!forceRefresh) {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (session?.access_token) return session.access_token;
+  }
+  const {
+    data: { session },
+  } = await supabase.auth.refreshSession();
+  return session?.access_token ?? null;
+}
+
 // Authed fetch wrapper.
 // - Pulls the access token from the current Supabase session and sends it as
 //   `Authorization: Bearer <jwt>` (web/src/lib/supabase/server.ts honors this).
+//   Refreshes and retries once on 401/403 so a not-yet-restored session on cold
+//   start doesn't strand the request unauthenticated.
 // - Throws an ApiError on non-2xx so callers can `try/catch`.
 // - Caller passes the expected response type as the generic.
 export async function apiFetch<T>(
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
+  const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
 
-  const headers: Record<string, string> = {
-    ...(init.headers as Record<string, string> | undefined),
-  };
-  if (session?.access_token) {
-    headers.Authorization = `Bearer ${session.access_token}`;
+  async function send(token: string | null): Promise<Response> {
+    const headers: Record<string, string> = {
+      ...(init.headers as Record<string, string> | undefined),
+    };
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return fetch(url, { ...init, headers });
   }
 
-  const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
-  const res = await fetch(url, { ...init, headers });
+  let token = await getAccessToken();
+  let res = await send(token);
+
+  // A 401/403 here usually means the token was missing/expired/stale (common on
+  // the first request after a cold start). Refresh once and retry before giving
+  // up, so the app self-heals instead of stranding the user on an error screen.
+  if (res.status === 401 || res.status === 403) {
+    const refreshed = await getAccessToken(true);
+    if (refreshed) {
+      token = refreshed;
+      res = await send(token);
+    }
+  }
 
   if (!res.ok) {
     let message = `HTTP ${res.status}`;
@@ -40,6 +69,12 @@ export async function apiFetch<T>(
     } catch {
       // body wasn't JSON; keep the default HTTP-status message
     }
+    // Breadcrumb for EAS device logs / `expo start` console — surfaces what
+    // failed and whether we even had a token (the cold-start failure mode).
+    console.error(
+      `[apiFetch] ${init.method ?? "GET"} ${path} -> ${res.status}` +
+        ` (token: ${token ? "present" : "missing"}) ${message}`,
+    );
     const err: ApiError = { error: message, status: res.status, code };
     throw err;
   }
