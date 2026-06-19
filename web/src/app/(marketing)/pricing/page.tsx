@@ -17,7 +17,7 @@ import { PLAN, PRICING_FAQ } from "@/lib/pricing";
 export const metadata: Metadata = {
   title: "Pricing",
   description:
-    "One flat monthly plan — 150 generations, your whole team, every category plus custom prompts, address search, AI photo cleanup, and enhance.",
+    "One flat monthly plan — unlimited generations (fair use), your whole team, every category plus custom prompts, address search, AI photo cleanup, and enhance. Start with a 2-week free trial.",
   openGraph: {
     title: "VisualBuild Pricing — Simple Flat-Rate for Contractors",
     description:
@@ -78,12 +78,16 @@ export default function PricingPage() {
               </span>
             </div>
 
+            <span className="mb-4 inline-flex items-center rounded-full bg-brand/10 px-3 py-1 text-xs font-semibold text-brand">
+              {PLAN.trialDays}-day free trial · no credit card
+            </span>
+
             <div className="flex items-baseline gap-1.5">
               <span className="text-5xl font-bold tracking-tight">${PLAN.monthly}</span>
               <span className="text-sm text-muted-foreground">/ month</span>
             </div>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              {PLAN.generations} generations per month · resets the 1st
+              {PLAN.generationsLabel} generations · fair use · whole team
             </p>
 
             <ul className="mt-8 space-y-3">
@@ -216,12 +220,12 @@ export default function PricingPage() {
               body={`$${PLAN.monthly} every month, no surprises. The price doesn't change based on how many employees you add or which categories you use.`}
             />
             <BillingCard
-              title="Shared generation pool"
-              body={`Your team shares ${PLAN.generations} generations per month. They roll up to the business — so if two employees each run 50, you've used your full allocation.`}
+              title="Unlimited generations"
+              body="Generate as much as you need, for your whole team, on one flat price. No counters, no rationing — a fair-use policy in the background only stops abuse."
             />
             <BillingCard
-              title="Resets on the 1st"
-              body="Your counter resets at midnight on the first of every calendar month — not 30 days from signup. Easy to track, easy to plan."
+              title={`${PLAN.trialDays}-day free trial`}
+              body="Start free, no credit card. We set you up personally so you're generating on real customer photos from day one. Cancel anytime."
             />
           </div>
         </div>

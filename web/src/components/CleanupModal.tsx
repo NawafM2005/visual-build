@@ -87,7 +87,7 @@ export default function CleanupModal({
               every Street View photo.
             </p>
             <p className="mt-2 text-xs text-muted-foreground">
-              This counts as 1 use of your monthly cap. After it finishes
+              This counts as one generation. After it finishes
               you&apos;ll see the result and can choose whether to replace the
               original.
             </p>

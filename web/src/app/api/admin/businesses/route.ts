@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { PLAN } from "@/lib/pricing";
 
 export const runtime = "nodejs";
 
@@ -48,7 +49,7 @@ export async function POST(req: Request) {
   // Create the business
   const { data: business, error: bizErr } = await admin
     .from("businesses")
-    .insert({ name: businessName.trim(), monthly_generation_cap: monthlyCap ?? 100 })
+    .insert({ name: businessName.trim(), monthly_generation_cap: monthlyCap ?? PLAN.fairUseCap })
     .select("id")
     .single();
   if (bizErr || !business) {

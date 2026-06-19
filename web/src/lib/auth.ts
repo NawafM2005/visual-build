@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { PLAN } from "@/lib/pricing";
 
 export type CurrentUser = {
   userId: string;
@@ -54,7 +55,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     name: (data as { name?: string | null }).name ?? null,
     businessId: data.business_id,
     businessName: biz?.name ?? "Your Business",
-    monthlyGenerationCap: biz?.monthly_generation_cap ?? 100,
+    monthlyGenerationCap: biz?.monthly_generation_cap ?? PLAN.fairUseCap,
     role: data.role as "owner" | "member",
   };
 }

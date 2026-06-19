@@ -1,17 +1,17 @@
-// Covers TESTING.md section 19 (USE) — usage page & monthly cap.
+// Covers TESTING.md section 19 (USE) — usage page & fair-use limit.
 
 import { test, expect } from "../helpers/auth.fixture";
 
 test.describe("USE — usage page", () => {
-  test("USE-001 /usage shows current/cap/percentage", async ({ asUserA }) => {
+  test("USE-001 /usage shows this month's generation count", async ({ asUserA }) => {
     await asUserA.goto("/usage");
-    await expect(asUserA.getByText(/\d+\s*(\/|of|out of)\s*\d+/)).toBeVisible({ timeout: 5000 });
+    await expect(asUserA.getByText(/\d+\s+generations?/i).first()).toBeVisible({ timeout: 5000 });
   });
 
-  test("USE-002 cap is 150 (matches PLAN.generations)", async ({ asUserA }) => {
+  test("USE-002 plan shows unlimited (fair use), no hard cap", async ({ asUserA }) => {
     await asUserA.goto("/usage");
     const text = await asUserA.content();
-    expect(text).toContain("150");
+    expect(text).toContain("Unlimited");
   });
 
   test.skip("USE-003 usage rolls up across employees — needs two users in same business", () => {});

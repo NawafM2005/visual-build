@@ -14,32 +14,11 @@ import {
 
 export const metadata = { title: "Usage" };
 
-function daysUntilReset(): { days: number; resetLabel: string } {
-  const now = new Date();
-  const nextReset = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1),
-  );
-  const days = Math.ceil(
-    (nextReset.getTime() - now.getTime()) / (1000 * 60 * 60 * 24),
-  );
-  const resetLabel = nextReset.toLocaleString("en-US", {
-    month: "long",
-    day: "numeric",
-    timeZone: "UTC",
-  });
-  return { days, resetLabel };
-}
-
+// Used by the admin/platform view to flag businesses approaching the fair-use ceiling.
 function barColor(pct: number): string {
   if (pct >= 85) return "bg-red-500";
   if (pct >= 60) return "bg-amber-400";
   return "bg-brand";
-}
-
-function barTrackColor(pct: number): string {
-  if (pct >= 85) return "bg-red-100 dark:bg-red-950";
-  if (pct >= 60) return "bg-amber-100 dark:bg-amber-950";
-  return "bg-muted";
 }
 
 export default async function UsagePage() {
@@ -152,9 +131,6 @@ export default async function UsagePage() {
       getCategoryBreakdown(user.businessId),
     ]);
 
-  const cap = user.monthlyGenerationCap;
-  const pct = Math.min(100, cap > 0 ? Math.round((thisMonth / cap) * 100) : 0);
-  const { days, resetLabel } = daysUntilReset();
   const monthLabel = new Date().toLocaleString("en-US", {
     month: "long",
     timeZone: "UTC",
@@ -170,7 +146,7 @@ export default async function UsagePage() {
 
         {/* ── Monthly usage ─────────────────────────────────────────── */}
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 lg:p-6">
-          <div className="mb-4 flex items-start justify-between gap-3">
+          <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
                 This month
@@ -178,47 +154,20 @@ export default async function UsagePage() {
               <p className="mt-0.5 text-3xl font-bold tabular-nums tracking-tight">
                 {thisMonth}
                 <span className="ml-1.5 text-lg font-normal text-muted-foreground">
-                  / {cap}
+                  generation{thisMonth === 1 ? "" : "s"}
                 </span>
               </p>
               <p className="mt-0.5 text-sm text-muted-foreground">
-                generations used
+                Unlimited on your plan — generate as much as you need.
               </p>
             </div>
-            <div className="shrink-0 text-right">
-              <p className="text-xs text-muted-foreground">Resets in</p>
-              <p className="text-lg font-semibold tabular-nums">
-                {days} {days === 1 ? "day" : "days"}
-              </p>
-              <p className="text-xs text-muted-foreground">{resetLabel}</p>
-            </div>
-          </div>
-
-          {/* Progress bar */}
-          <div className={`h-4 w-full overflow-hidden rounded-full ${barTrackColor(pct)}`}>
-            <div
-              className={`h-full rounded-full transition-[width] duration-500 ${barColor(pct)}`}
-              style={{ width: `${pct}%` }}
-              role="progressbar"
-              aria-valuenow={thisMonth}
-              aria-valuemin={0}
-              aria-valuemax={cap}
-            />
-          </div>
-          <div className="mt-1.5 flex justify-between text-xs text-muted-foreground">
-            <span>{pct}% used</span>
             {lastMonth > 0 && (
-              <span>{lastMonth} last month</span>
+              <div className="shrink-0 text-right">
+                <p className="text-xs text-muted-foreground">Last month</p>
+                <p className="text-lg font-semibold tabular-nums">{lastMonth}</p>
+              </div>
             )}
           </div>
-
-          {pct >= 85 && (
-            <p className="mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm font-medium text-red-700 dark:bg-red-950 dark:text-red-300">
-              {pct === 100
-                ? `You've hit your monthly cap. Generations reset on ${resetLabel}.`
-                : `Approaching your monthly cap — ${cap - thisMonth} generation${cap - thisMonth === 1 ? "" : "s"} remaining.`}
-            </p>
-          )}
         </section>
 
         {/* ── Plan info ─────────────────────────────────────────────── */}
@@ -229,8 +178,8 @@ export default async function UsagePage() {
           <h2 className="mt-0.5 text-lg font-semibold">Standard</h2>
           <ul className="mt-3 flex flex-col gap-1.5 sm:grid sm:grid-cols-2 sm:gap-2">
             {[
-              `${cap} generations / month`,
-              "All 6 categories",
+              "Unlimited generations (fair use)",
+              "All categories",
               "Unlimited team members",
               "Generation history",
             ].map((feat) => (
@@ -267,10 +216,6 @@ export default async function UsagePage() {
           ) : (
             <ul className="divide-y divide-border">
               {employees.map((emp) => {
-                const empPct =
-                  cap > 0
-                    ? Math.min(100, Math.round((emp.generationsThisMonth / cap) * 100))
-                    : 0;
                 const primary = emp.name?.trim() || emp.email;
                 const showEmail = !!emp.name?.trim();
                 return (
@@ -288,12 +233,7 @@ export default async function UsagePage() {
                       <p className="text-sm font-semibold tabular-nums">
                         {emp.generationsThisMonth}
                       </p>
-                      <div className="mt-1 h-1.5 w-10 overflow-hidden rounded-full bg-muted sm:w-16">
-                        <div
-                          className={`h-full rounded-full ${barColor(empPct)}`}
-                          style={{ width: `${empPct}%` }}
-                        />
-                      </div>
+                      <p className="text-[10px] text-muted-foreground">this month</p>
                     </div>
                   </li>
                 );

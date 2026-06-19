@@ -31,7 +31,7 @@ export type GenerateResponse = {
 };
 
 // Server returns one of these on failure. Status codes:
-//   400 validation, 401 unauthorized, 402 monthly cap, 403 no business,
+//   400 validation, 401 unauthorized, 402 fair-use limit, 403 no business,
 //   404 project/option not found, 499 client disconnected,
 //   502 gemini error, 503 MODEL_UNAVAILABLE, 504 MODEL_TIMEOUT.
 export type GenerateError = {
