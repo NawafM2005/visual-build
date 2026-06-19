@@ -9,6 +9,7 @@ import {
   getCategoryBreakdown,
 } from "@/lib/db/queries";
 import type { GetUsageResponse } from "@shared/api-types";
+import { PLAN } from "@/lib/pricing";
 
 export const runtime = "nodejs";
 
@@ -67,7 +68,7 @@ export async function GET() {
     ]);
 
   const body: GetUsageResponse = {
-    cap: biz?.monthly_generation_cap ?? 100,
+    cap: biz?.monthly_generation_cap ?? PLAN.fairUseCap,
     businessName: biz?.name ?? "Your business",
     thisMonth,
     lastMonth,

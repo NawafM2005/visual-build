@@ -150,7 +150,7 @@ export function EnhanceModal({
               <Text className="text-sm text-neutral-600 mb-6 leading-5">
                 AI recovers fine detail, sharpens textures, and lifts noise from
                 soft or low-res photos — without changing the scene. Counts as
-                one of your monthly generations.
+                one generation.
               </Text>
               <View className="flex-row gap-3">
                 <Pressable

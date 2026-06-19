@@ -354,6 +354,11 @@ export default function Index() {
             <Text className="text-sm font-semibold text-foreground">
               {PLAN.name} plan
             </Text>
+            <View className="self-start rounded-full bg-brand/10 px-2.5 py-1 mt-2 mb-1">
+              <Text className="text-[10px] font-semibold text-brand">
+                {PLAN.trialDays}-day free trial · no credit card
+              </Text>
+            </View>
             <View className="flex-row items-baseline mt-1 mb-1">
               <Text className="text-4xl font-bold text-foreground">
                 ${PLAN.monthly}
@@ -361,8 +366,8 @@ export default function Index() {
               <Text className="text-sm text-muted-foreground ml-1">/ month</Text>
             </View>
             <Text className="text-xs text-muted-foreground mb-4">
-              One plan. Fixed price. {PLAN.generations} generations / month
-              shared across the team.
+              One plan. Fixed price. {PLAN.generationsLabel.toLowerCase()} generations
+              (fair use), shared across the team.
             </Text>
             {PLAN.features.slice(0, 6).map((feat) => (
               <View key={feat} className="flex-row gap-2 mb-1.5">

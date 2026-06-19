@@ -78,9 +78,9 @@ test.describe("MKT — homepage / pricing / contact / try", () => {
     await expect(page.getByText(/trex decking|cedar shake|acme pavers/i).first()).toBeVisible();
   });
 
-  test("MKT-010 pricing teaser sub-line includes 150", async ({ page }) => {
+  test("MKT-010 pricing teaser sub-line highlights unlimited generations", async ({ page }) => {
     await page.goto("/");
-    await expect(page.getByText(/150 generations.*every category.*custom prompts.*address search.*cleanup/i)).toBeVisible();
+    await expect(page.getByText(/unlimited generations.*every category.*custom prompts.*address search.*cleanup/i)).toBeVisible();
   });
 
   test("MKT-011 pricing teaser card shows 4 features", async ({ page }) => {
@@ -90,10 +90,10 @@ test.describe("MKT — homepage / pricing / contact / try", () => {
     expect(await checks.count()).toBeGreaterThanOrEqual(4);
   });
 
-  test("MKT-012 /pricing shows $199 and 150 generations", async ({ page }) => {
+  test("MKT-012 /pricing shows $150 and unlimited generations", async ({ page }) => {
     await page.goto("/pricing");
-    await expect(page.getByText("$199")).toBeVisible();
-    await expect(page.getByText(/150 generations/i)).toBeVisible();
+    await expect(page.getByText("$150")).toBeVisible();
+    await expect(page.getByText(/unlimited generations/i).first()).toBeVisible();
   });
 
   test("MKT-013 /pricing plan card lists 9 features", async ({ page }) => {

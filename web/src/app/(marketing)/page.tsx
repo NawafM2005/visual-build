@@ -796,8 +796,9 @@ export default function HomePage() {
               </h2>
               <p className="mt-4 text-base text-muted-foreground sm:text-lg">
                 ${PLAN.monthly}/month covers your whole team:{" "}
-                {PLAN.generations} generations, every category, custom prompts,
-                address search, cleanup, and enhance baked in.
+                {PLAN.generationsLabel.toLowerCase()} generations, every category, custom prompts,
+                address search, cleanup, and enhance baked in. Start with a{" "}
+                {PLAN.trialDays}-day free trial — no credit card.
               </p>
               <div className="mt-6 flex flex-col items-stretch gap-3 sm:flex-row">
                 <Link
@@ -816,13 +817,18 @@ export default function HomePage() {
               </div>
             </div>
             <div className="rounded-2xl border-2 border-brand bg-card p-6 shadow-lg lg:p-8">
-              <h3 className="text-xl font-semibold">{PLAN.name}</h3>
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xl font-semibold">{PLAN.name}</h3>
+                <span className="shrink-0 rounded-full bg-brand/10 px-2.5 py-1 text-xs font-semibold text-brand">
+                  {PLAN.trialDays}-day free trial
+                </span>
+              </div>
               <div className="mt-3 flex items-baseline gap-1">
                 <span className="text-4xl font-bold tracking-tight">${PLAN.monthly}</span>
                 <span className="text-sm text-muted-foreground">/ month</span>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                {PLAN.generations} generations · all categories · whole team
+                {PLAN.generationsLabel} generations · all categories · whole team
               </p>
               <ul className="mt-5 space-y-2">
                 {PLAN.features.slice(0, 4).map((f) => (

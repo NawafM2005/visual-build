@@ -20,12 +20,6 @@ type Props = {
   onClose: () => void;
 };
 
-function barColor(pct: number): string {
-  if (pct >= 85) return "bg-red-500";
-  if (pct >= 60) return "bg-amber-400";
-  return "bg-brand";
-}
-
 export function ProfileMenu({ visible, onClose }: Props) {
   const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
@@ -64,11 +58,6 @@ export function ProfileMenu({ visible, onClose }: Props) {
     onClose();
     router.push(path);
   }
-
-  const pct =
-    usage.data && usage.data.cap > 0
-      ? Math.min(100, Math.round((usage.data.thisMonth / usage.data.cap) * 100))
-      : 0;
 
   return (
     <Modal
@@ -112,19 +101,14 @@ export function ProfileMenu({ visible, onClose }: Props) {
                 <ActivityIndicator size="small" color="#5558FF" />
               ) : usage.data ? (
                 <>
-                  <View className="flex-row justify-between mb-1">
+                  <View className="flex-row justify-between">
                     <Text className="text-xs text-muted-foreground">
                       This month
                     </Text>
                     <Text className="text-xs font-medium text-foreground tabular-nums">
-                      {usage.data.thisMonth} / {usage.data.cap}
+                      {usage.data.thisMonth} generation
+                      {usage.data.thisMonth === 1 ? "" : "s"}
                     </Text>
-                  </View>
-                  <View className="h-2 rounded-full bg-muted overflow-hidden">
-                    <View
-                      className={`h-full rounded-full ${barColor(pct)}`}
-                      style={{ width: `${pct}%` }}
-                    />
                   </View>
                 </>
               ) : null}

@@ -335,7 +335,7 @@ export default function Dashboard() {
             : e.code === "MODEL_UNAVAILABLE"
             ? "Model busy"
             : e.status === 402
-            ? "Monthly cap reached"
+            ? "Fair-use limit reached"
             : "Generation failed";
         Alert.alert(title, e.error ?? "Try again in a moment.");
       }

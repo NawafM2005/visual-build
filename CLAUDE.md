@@ -12,12 +12,12 @@ A web app where contractors upload a photo of a customer's house, pick an upgrad
 - Deployed to **Vercel** with custom domain
 
 ## Product rules
-- **One plan, fixed price, fixed monthly generation cap.** No tiers. All businesses get all categories.
+- **One plan, fixed price, unlimited generations (fair use).** No tiers. All businesses get all categories. There is an invisible server-side fair-use ceiling (`PLAN.fairUseCap`, currently 200/mo) for abuse protection only — it is never surfaced in the UI and honest usage never reaches it.
+- **2-week free trial.** Copy-only (`PLAN.trialDays`); not tracked per-business — manual onboarding handles it. Billing is out-of-band.
 - **Built-in categories are global.** Only the operator adds new built-in categories.
 - **Custom categories AND custom options are per-business.** Any employee can create them; changes apply to everyone in that business.
 - **Usage rolls up to the business.** Combined across all employees.
 - **Account creation is manual.** Businesses + employees created via admin page. No self-serve sign-up.
-- **Generation cap resets on the 1st of each calendar month.**
 - **Share links are public, revocable, and unbranded by default.**
 
 ## How the AI works

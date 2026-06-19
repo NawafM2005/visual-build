@@ -4,6 +4,7 @@ import { cleanupHousePhoto } from "@/lib/gemini";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getMonthlyGenerationCount } from "@/lib/db/queries";
+import { PLAN } from "@/lib/pricing";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -74,7 +75,7 @@ export async function POST(req: Request) {
         | null
         | undefined)
     : null;
-  const cap = biz?.monthly_generation_cap ?? 100;
+  const cap = biz?.monthly_generation_cap ?? PLAN.fairUseCap;
 
   // Cap check before we burn a Gemini call.
   if (!isAdmin && businessId) {
@@ -85,7 +86,7 @@ export async function POST(req: Request) {
       nextMonth.setUTCDate(1);
       const resetDate = nextMonth.toLocaleDateString("en-US", { month: "long", day: "numeric" });
       return NextResponse.json(
-        { error: `You've used all ${cap} generations this month. Resets ${resetDate}.` },
+        { error: `You've hit this month's fair-use limit. It resets ${resetDate} — reach out and we'll raise it.` },
         { status: 402 },
       );
     }

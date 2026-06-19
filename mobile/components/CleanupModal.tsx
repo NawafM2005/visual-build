@@ -154,8 +154,7 @@ export function CleanupModal({
               <Text className="text-xl font-bold mb-2">Clean up photo?</Text>
               <Text className="text-sm text-neutral-600 mb-6 leading-5">
                 AI removes foliage, neighboring houses, and clutter; centers the
-                primary house; and upscales the image. Counts as one of your
-                monthly generations.
+                primary house; and upscales the image. Counts as one generation.
               </Text>
               <View className="flex-row gap-3">
                 <Pressable

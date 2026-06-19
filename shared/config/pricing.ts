@@ -1,7 +1,12 @@
 export type Plan = {
   name: string;
   monthly: number;
-  generations: number;
+  /** Display label for the generation allowance shown across web + mobile. */
+  generationsLabel: string;
+  /** Invisible fair-use ceiling enforced server-side only — never surfaced in the UI. */
+  fairUseCap: number;
+  /** Length of the free trial, in days. */
+  trialDays: number;
   features: string[];
   ctaLabel: string;
 };
@@ -14,9 +19,11 @@ export type FaqItem = {
 export const PLAN: Plan = {
   name: "Business",
   monthly: 150,
-  generations: 150,
+  generationsLabel: "Unlimited",
+  fairUseCap: 200,
+  trialDays: 14,
   features: [
-    "150 generations / month — shared across your whole team",
+    "Unlimited generations (fair use) — shared across your whole team",
     "Direct founder support — request features, report bugs, get answers any time",
     "21 built-in categories across exterior, outdoor & interior + Custom Prompt for anything else",
     "Find by Address — Street View pulls a photo when you don't have one",
@@ -26,7 +33,7 @@ export const PLAN: Plan = {
     "Custom categories — add anything we don't ship built-in",
     "Unlimited team members on one account, usage rolls up to the business",
     "Shareable before/after links + branded PDF download",
-    "Usage resets on the 1st of every month",
+    "2 weeks free to start — no credit card",
   ],
   ctaLabel: "Get set up",
 };
@@ -42,11 +49,15 @@ export const PRICING_FAQ: FaqItem[] = [
   },
   {
     q: "What counts as a generation?",
-    a: "Each successful AI-generated image counts as one generation. If a generation fails on our end, it doesn't count against your monthly total.",
+    a: "Each successful AI-generated image counts as one generation. If a generation fails on our end, it doesn't count.",
   },
   {
-    q: "How does the monthly cap work?",
-    a: `Your business gets ${PLAN.generations} generations per calendar month. The counter resets on the 1st. If you're quoting heavily and hit the cap early, reach out — we can adjust your limit.`,
+    q: "Is it really unlimited?",
+    a: "Yes — generate as much as you need, for your whole team, on one flat price. There's a fair-use policy in the background to stop abuse (like shared logins running automated bulk jobs), but normal contractor usage will never come close to it.",
+  },
+  {
+    q: "Is there a free trial?",
+    a: `Yes — your first ${PLAN.trialDays} days are free, no credit card required. We set you up personally so you're generating on real customer photos from day one.`,
   },
   {
     q: "Can my whole crew use it?",

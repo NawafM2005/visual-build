@@ -113,7 +113,7 @@ export default function PrivacyPage() {
             <li>
               <strong>Usage counters.</strong> A monthly count of how many
               generations your business has consumed, aggregated per
-              team-member, used to enforce your monthly cap.
+              team-member, used to show usage and enforce our fair-use policy.
             </li>
             <li>
               <strong>Basic device + diagnostic info.</strong> Our hosting
@@ -154,8 +154,7 @@ export default function PrivacyPage() {
             </li>
             <li>To deliver share links to recipients you choose.</li>
             <li>
-              To enforce your monthly generation cap and show usage in the
-              app.
+              To show usage in the app and enforce our fair-use policy.
             </li>
             <li>
               To respond when you contact us for support, account changes, or
