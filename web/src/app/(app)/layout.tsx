@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import AppNav from "@/components/AppNav";
 import { getCurrentUser } from "@/lib/auth";
@@ -35,9 +36,26 @@ export default async function AppLayout({
     );
   }
 
+  const showTrialEndedBanner = !!user.businessId && !user.hasAccess;
+
   return (
     <div className="flex h-dvh flex-col">
-      <AppNav businessName={user.businessName} userEmail={user.email} userName={user.name} />
+      <AppNav
+        businessName={user.businessName}
+        userEmail={user.email}
+        userName={user.name}
+        canBill={!!user.businessId}
+      />
+      {showTrialEndedBanner && (
+        <Link
+          href="/billing"
+          className="flex shrink-0 items-center justify-center gap-2 bg-brand px-4 py-2 text-center text-xs font-semibold text-brand-foreground transition hover:opacity-90 sm:text-sm"
+        >
+          {user.accessState === "canceled"
+            ? "Your subscription is inactive — set up billing to keep generating →"
+            : "Your free trial has ended — set up billing to keep generating →"}
+        </Link>
+      )}
       {/* pb-14 on mobile reserves space for the fixed bottom tab bar.
           overflow-hidden locks page-level scrolling so panels scroll internally. */}
       <div className="flex flex-1 flex-col min-h-0 overflow-hidden pb-14 md:pb-0">

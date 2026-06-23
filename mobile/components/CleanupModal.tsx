@@ -97,6 +97,8 @@ export function CleanupModal({
           ? "Took too long"
           : e.code === "MODEL_UNAVAILABLE"
           ? "Model busy"
+          : e.code === "SUBSCRIPTION_REQUIRED"
+          ? "Free trial ended"
           : "Cleanup failed",
         e.error ?? "Try again in a moment.",
       );

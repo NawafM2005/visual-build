@@ -334,6 +334,8 @@ export default function Dashboard() {
             ? "Took too long"
             : e.code === "MODEL_UNAVAILABLE"
             ? "Model busy"
+            : e.code === "SUBSCRIPTION_REQUIRED"
+            ? "Free trial ended"
             : e.status === 402
             ? "Fair-use limit reached"
             : "Generation failed";
