@@ -195,6 +195,37 @@ export async function getLastMonthGenerationCount(
   return sumMonthlyUsage(businessId, monthStartIso(-1));
 }
 
+export type BusinessBillingInfo = {
+  name: string;
+  plan: string;
+  subscriptionStatus: string;
+  trialEndsAt: string | null;
+  monthlyGenerationCap: number;
+  createdAt: string | null;
+};
+
+// Billing/trial details for the current business. RLS lets owners + members
+// read their own business row.
+export async function getBusinessBillingInfo(
+  businessId: string,
+): Promise<BusinessBillingInfo | null> {
+  const supabase = await createClient();
+  const { data } = await supabase
+    .from("businesses")
+    .select("name, plan, subscription_status, trial_ends_at, monthly_generation_cap, created_at")
+    .eq("id", businessId)
+    .single();
+  if (!data) return null;
+  return {
+    name: data.name,
+    plan: data.plan,
+    subscriptionStatus: data.subscription_status,
+    trialEndsAt: data.trial_ends_at,
+    monthlyGenerationCap: data.monthly_generation_cap,
+    createdAt: data.created_at,
+  };
+}
+
 export type EmployeeUsage = {
   userId: string;
   name: string | null;

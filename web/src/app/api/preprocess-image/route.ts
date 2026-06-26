@@ -6,6 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { invalidateCachedSignedUrl } from "@/lib/db/signed-url-cache";
 import { getMonthlyGenerationCount } from "@/lib/db/queries";
 import { PLAN } from "@/lib/pricing";
+import { hasActiveAccess } from "@/lib/billing";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
 
   let { data: bizUser } = await supabase
     .from("business_users")
-    .select("business_id, businesses(monthly_generation_cap)")
+    .select("business_id, businesses(monthly_generation_cap, subscription_status, trial_ends_at)")
     .eq("user_id", user.id)
     .single();
 
@@ -72,7 +73,7 @@ export async function POST(req: Request) {
 
     const { data: refreshed } = await supabase
       .from("business_users")
-      .select("business_id, businesses(monthly_generation_cap)")
+      .select("business_id, businesses(monthly_generation_cap, subscription_status, trial_ends_at)")
       .eq("user_id", user.id)
       .single();
     bizUser = refreshed;
@@ -81,11 +82,22 @@ export async function POST(req: Request) {
   const businessId = bizUser!.business_id;
   const biz = bizUser
     ? ((Array.isArray(bizUser.businesses) ? bizUser.businesses[0] : bizUser.businesses) as
-        | { monthly_generation_cap: number }
+        | { monthly_generation_cap: number; subscription_status: string; trial_ends_at: string }
         | null
         | undefined)
     : null;
   const cap = biz?.monthly_generation_cap ?? PLAN.fairUseCap;
+
+  // ── Trial / subscription gate (skipped for admin; fails closed) ─────────
+  if (!isAdmin && (!biz || !hasActiveAccess(biz))) {
+    return NextResponse.json(
+      {
+        error: "Your free trial has ended — upgrade to keep generating.",
+        code: "SUBSCRIPTION_REQUIRED",
+      },
+      { status: 402 },
+    );
+  }
 
   // ── Monthly cap (cleanup counts; search/geocode does not) ──────────────
   if (!isAdmin && businessId) {

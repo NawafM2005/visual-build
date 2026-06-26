@@ -18,7 +18,7 @@ export type FaqItem = {
 
 export const PLAN: Plan = {
   name: "Business",
-  monthly: 150,
+  monthly: 99,
   generationsLabel: "Unlimited",
   fairUseCap: 200,
   trialDays: 14,

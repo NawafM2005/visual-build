@@ -18,6 +18,10 @@ export interface Database {
           name: string;
           plan: string;
           monthly_generation_cap: number;
+          subscription_status: string;
+          trial_ends_at: string;
+          stripe_customer_id: string | null;
+          stripe_subscription_id: string | null;
           created_at: string;
         };
         Insert: {
@@ -25,6 +29,10 @@ export interface Database {
           name: string;
           plan?: string;
           monthly_generation_cap?: number;
+          subscription_status?: string;
+          trial_ends_at?: string;
+          stripe_customer_id?: string | null;
+          stripe_subscription_id?: string | null;
           created_at?: string;
         };
         Update: {
@@ -32,6 +40,10 @@ export interface Database {
           name?: string;
           plan?: string;
           monthly_generation_cap?: number;
+          subscription_status?: string;
+          trial_ends_at?: string;
+          stripe_customer_id?: string | null;
+          stripe_subscription_id?: string | null;
           created_at?: string;
         };
       };

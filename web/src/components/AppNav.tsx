@@ -3,24 +3,34 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, BarChart2, Layers, LogOut } from "lucide-react";
+import { LayoutDashboard, BarChart2, Layers, CreditCard, Shield, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 
-const TABS = [
+const BASE_TABS = [
   { href: "/dashboard", label: "Generate", icon: LayoutDashboard },
   { href: "/usage", label: "Usage", icon: BarChart2 },
   { href: "/categories", label: "Categories", icon: Layers },
 ] as const;
 
+const BILLING_TAB = { href: "/billing", label: "Billing", icon: CreditCard } as const;
+const ADMIN_TAB = { href: "/admin", label: "Admin", icon: Shield } as const;
+
 type Props = {
   businessName: string;
   userEmail: string;
   userName?: string | null;
+  canBill?: boolean;
+  isAdmin?: boolean;
 };
 
-export default function AppNav({ businessName, userEmail, userName }: Props) {
+export default function AppNav({ businessName, userEmail, userName, canBill, isAdmin }: Props) {
   const userLabel = userName?.trim() ? userName : userEmail;
+  const tabs = [
+    ...BASE_TABS,
+    ...(canBill ? [BILLING_TAB] : []),
+    ...(isAdmin ? [ADMIN_TAB] : []),
+  ];
   const pathname = usePathname();
   const router = useRouter();
 
@@ -44,7 +54,7 @@ export default function AppNav({ businessName, userEmail, userName }: Props) {
 
           {/* Tab strip */}
           <nav className="flex flex-1 items-center justify-center gap-1" aria-label="App navigation">
-            {TABS.map(({ href, label }) => {
+            {tabs.map(({ href, label }) => {
               const active = pathname === href || pathname.startsWith(href + "/");
               return (
                 <Link
@@ -101,7 +111,7 @@ export default function AppNav({ businessName, userEmail, userName }: Props) {
         className="fixed inset-x-0 bottom-0 z-30 flex border-t border-border bg-background/95 backdrop-blur md:hidden"
         aria-label="App navigation"
       >
-        {TABS.map(({ href, label, icon: Icon }) => {
+        {tabs.map(({ href, label, icon: Icon }) => {
           const active = pathname === href || pathname.startsWith(href + "/");
           return (
             <Link

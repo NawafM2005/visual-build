@@ -15,6 +15,7 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import { AccessBanner } from "@/components/AccessBanner";
 import { AIConsentModal } from "@/components/AIConsentModal";
 import { CategoryPicker } from "@/components/CategoryPicker";
 import { CleanupModal } from "@/components/CleanupModal";
@@ -334,6 +335,8 @@ export default function Dashboard() {
             ? "Took too long"
             : e.code === "MODEL_UNAVAILABLE"
             ? "Model busy"
+            : e.code === "SUBSCRIPTION_REQUIRED"
+            ? "Free trial ended"
             : e.status === 402
             ? "Fair-use limit reached"
             : "Generation failed";
@@ -413,6 +416,9 @@ export default function Dashboard() {
             </Pressable>
           </View>
         </View>
+
+        {/* Billing access banner — shows when trial ended / subscription inactive */}
+        <AccessBanner />
 
         {originalUrl ? (
           <HouseViewer

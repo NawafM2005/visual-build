@@ -5,9 +5,17 @@ import { useRouter } from "next/navigation";
 import { AlertCircle, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { accessState, type AccessState } from "@/lib/billing";
 import type { BusinessRow } from "./page";
 
 type Props = { businesses: BusinessRow[] };
+
+const STATUS_BADGE: Record<AccessState, string> = {
+  active: "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300",
+  trialing: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
+  expired: "bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300",
+  canceled: "bg-muted text-muted-foreground",
+};
 
 const inputCls =
   "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand";
@@ -95,6 +103,32 @@ export default function AdminClient({ businesses }: Props) {
       setEmpError(err instanceof Error ? err.message : "Failed");
     } finally {
       setEmpLoading(false);
+    }
+  }
+
+  // ── Billing status controls ────────────────────────────────────────────
+  const [billingBusyId, setBillingBusyId] = useState<string | null>(null);
+
+  async function updateBilling(
+    biz: BusinessRow,
+    payload: { subscriptionStatus?: string; trialEndsAt?: string },
+    successMsg: string,
+  ) {
+    setBillingBusyId(biz.id);
+    try {
+      const res = await fetch("/api/admin/businesses", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ businessId: biz.id, ...payload }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed");
+      toast.success(successMsg);
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setBillingBusyId(null);
     }
   }
 
@@ -270,6 +304,10 @@ export default function AdminClient({ businesses }: Props) {
             {businesses.map((biz) => {
               const pct = biz.cap > 0 ? Math.round((biz.generationsThisMonth / biz.cap) * 100) : 0;
               const isExpanded = expanded.has(biz.id);
+              const bizState = accessState({
+                subscription_status: biz.subscriptionStatus,
+                trial_ends_at: biz.trialEndsAt,
+              });
               return (
                 <li key={biz.id}>
                   <button
@@ -284,7 +322,12 @@ export default function AdminClient({ businesses }: Props) {
                       <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
                     )}
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium">{biz.name}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-sm font-medium">{biz.name}</p>
+                        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize", STATUS_BADGE[bizState])}>
+                          {bizState}
+                        </span>
+                      </div>
                       <p className="truncate text-xs text-muted-foreground">
                         Owner: {biz.ownerLabel}
                         {biz.ownerLabel !== biz.ownerEmail && biz.ownerEmail !== "—" ? ` (${biz.ownerEmail})` : ""}
@@ -310,6 +353,53 @@ export default function AdminClient({ businesses }: Props) {
                   </button>
                   {isExpanded && (
                     <div className="border-t border-border bg-muted/20 px-5 py-3">
+                      {/* Billing controls */}
+                      <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                        Billing
+                      </p>
+                      <div className="mb-4 flex flex-col gap-2 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+                        <p className="text-xs text-muted-foreground">
+                          Status: <span className="font-medium capitalize text-foreground">{biz.subscriptionStatus}</span>
+                          {biz.trialEndsAt
+                            ? ` · trial ends ${new Date(biz.trialEndsAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
+                            : ""}
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <button
+                            type="button"
+                            disabled={billingBusyId === biz.id}
+                            onClick={() => updateBilling(biz, { subscriptionStatus: "active" }, `${biz.name} marked active`)}
+                            className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground transition hover:opacity-90 disabled:opacity-50"
+                          >
+                            Mark active
+                          </button>
+                          <button
+                            type="button"
+                            disabled={billingBusyId === biz.id}
+                            onClick={() => {
+                              const end = new Date();
+                              end.setDate(end.getDate() + 14);
+                              updateBilling(
+                                biz,
+                                { subscriptionStatus: "trialing", trialEndsAt: end.toISOString() },
+                                `${biz.name} set to a fresh 14-day trial`,
+                              );
+                            }}
+                            className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium transition hover:bg-muted disabled:opacity-50"
+                          >
+                            Restart 14-day trial
+                          </button>
+                          <button
+                            type="button"
+                            disabled={billingBusyId === biz.id}
+                            onClick={() => updateBilling(biz, { subscriptionStatus: "canceled" }, `${biz.name} canceled`)}
+                            className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-destructive transition hover:bg-muted disabled:opacity-50"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+
                       <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                         Members ({biz.members.length})
                       </p>

@@ -10,6 +10,7 @@ import {
 } from "@/lib/db/queries";
 import type { GetUsageResponse } from "@shared/api-types";
 import { PLAN } from "@/lib/pricing";
+import { accessState, hasActiveAccess } from "@/lib/billing";
 
 export const runtime = "nodejs";
 
@@ -29,7 +30,7 @@ export async function GET() {
 
   const { data: bizUser } = await supabase
     .from("business_users")
-    .select("business_id, businesses(name, monthly_generation_cap)")
+    .select("business_id, businesses(name, monthly_generation_cap, subscription_status, trial_ends_at)")
     .eq("user_id", user.id)
     .single();
 
@@ -42,6 +43,10 @@ export async function GET() {
         businessName: "Admin (no business)",
         thisMonth: 0,
         lastMonth: 0,
+        subscriptionStatus: "active",
+        trialEndsAt: null,
+        accessState: "active",
+        hasAccess: true,
         employees: [],
         monthlyTrend: [],
         daily: [],
@@ -55,7 +60,10 @@ export async function GET() {
   const businessId = bizUser.business_id as string;
   const biz = (
     Array.isArray(bizUser.businesses) ? bizUser.businesses[0] : bizUser.businesses
-  ) as { name?: string; monthly_generation_cap?: number } | null | undefined;
+  ) as
+    | { name?: string; monthly_generation_cap?: number; subscription_status?: string; trial_ends_at?: string | null }
+    | null
+    | undefined;
 
   const [thisMonth, lastMonth, employees, monthlyTrend, daily, byCategory] =
     await Promise.all([
@@ -67,11 +75,19 @@ export async function GET() {
       getCategoryBreakdown(businessId),
     ]);
 
+  const billingFields = {
+    subscription_status: biz?.subscription_status,
+    trial_ends_at: biz?.trial_ends_at,
+  };
   const body: GetUsageResponse = {
     cap: biz?.monthly_generation_cap ?? PLAN.fairUseCap,
     businessName: biz?.name ?? "Your business",
     thisMonth,
     lastMonth,
+    subscriptionStatus: biz?.subscription_status ?? "trialing",
+    trialEndsAt: biz?.trial_ends_at ?? null,
+    accessState: accessState(billingFields),
+    hasAccess: hasActiveAccess(billingFields),
     employees: employees.map((e) => ({
       userId: e.userId,
       name: e.name,

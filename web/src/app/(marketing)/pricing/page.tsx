@@ -84,7 +84,7 @@ export default function PricingPage() {
 
             <div className="flex items-baseline gap-1.5">
               <span className="text-5xl font-bold tracking-tight">${PLAN.monthly}</span>
-              <span className="text-sm text-muted-foreground">/ month</span>
+              <span className="text-sm text-muted-foreground">/ month + tax</span>
             </div>
             <p className="mt-1.5 text-sm text-muted-foreground">
               {PLAN.generationsLabel} generations · fair use · whole team
@@ -217,7 +217,7 @@ export default function PricingPage() {
           <div className="grid gap-6 sm:grid-cols-3">
             <BillingCard
               title="Flat monthly rate"
-              body={`$${PLAN.monthly} every month, no surprises. The price doesn't change based on how many employees you add or which categories you use.`}
+              body={`$${PLAN.monthly}/month + tax, no surprises. The price doesn't change based on how many employees you add or which categories you use.`}
             />
             <BillingCard
               title="Unlimited generations"

@@ -70,3 +70,54 @@ export async function POST(req: Request) {
 
   return NextResponse.json({ businessId: business.id, userId: authUser.user.id });
 }
+
+const STATUSES = ["trialing", "active", "canceled"] as const;
+type Status = (typeof STATUSES)[number];
+
+// Update a business's billing state (mark active after payment, extend/restart
+// trial, cancel). Service-role only — owners can't change their own status.
+export async function PATCH(req: Request) {
+  const auth = await verifyAdmin();
+  if (!auth.ok) return auth.res;
+
+  let body: { businessId?: string; subscriptionStatus?: string; trialEndsAt?: string | null };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+
+  const { businessId, subscriptionStatus, trialEndsAt } = body;
+  if (!businessId) {
+    return NextResponse.json({ error: "businessId is required" }, { status: 400 });
+  }
+  if (subscriptionStatus && !STATUSES.includes(subscriptionStatus as Status)) {
+    return NextResponse.json(
+      { error: `subscriptionStatus must be one of ${STATUSES.join(", ")}` },
+      { status: 400 },
+    );
+  }
+  const validTrialEnd = !!trialEndsAt && !Number.isNaN(new Date(trialEndsAt).getTime());
+  if (trialEndsAt && !validTrialEnd) {
+    return NextResponse.json({ error: "trialEndsAt must be a valid date" }, { status: 400 });
+  }
+
+  const patch: { subscription_status?: string; trial_ends_at?: string } = {};
+  if (subscriptionStatus) patch.subscription_status = subscriptionStatus;
+  if (validTrialEnd) patch.trial_ends_at = trialEndsAt as string;
+  // Never let a business become "trialing" with a stale/past end date (which would
+  // read as instantly expired). Default to a fresh trial when none is supplied.
+  if (subscriptionStatus === "trialing" && !validTrialEnd) {
+    const end = new Date(Date.now() + PLAN.trialDays * 24 * 60 * 60 * 1000);
+    patch.trial_ends_at = end.toISOString();
+  }
+  if (Object.keys(patch).length === 0) {
+    return NextResponse.json({ error: "Nothing to update" }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+  const { error } = await admin.from("businesses").update(patch).eq("id", businessId);
+  if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  return NextResponse.json({ ok: true });
+}

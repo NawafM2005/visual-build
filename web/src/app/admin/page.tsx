@@ -13,6 +13,8 @@ export type BusinessRow = {
   id: string;
   name: string;
   cap: number;
+  subscriptionStatus: string;
+  trialEndsAt: string | null;
   ownerLabel: string;
   ownerEmail: string;
   employeeCount: number;
@@ -22,12 +24,13 @@ export type BusinessRow = {
 };
 
 export default async function AdminPage() {
+  // Access is guarded in admin/layout.tsx (admin-email check → notFound).
   const admin = createAdminClient();
 
   // All businesses
   const { data: businesses } = await admin
     .from("businesses")
-    .select("id, name, monthly_generation_cap, created_at")
+    .select("id, name, monthly_generation_cap, subscription_status, trial_ends_at, created_at")
     .order("created_at", { ascending: false });
 
   // All business_users (now includes name)
@@ -81,6 +84,8 @@ export default async function AdminPage() {
       id: biz.id,
       name: biz.name,
       cap: biz.monthly_generation_cap,
+      subscriptionStatus: (biz as { subscription_status?: string }).subscription_status ?? "trialing",
+      trialEndsAt: (biz as { trial_ends_at?: string | null }).trial_ends_at ?? null,
       ownerLabel: owner ? (owner.name?.trim() || owner.email) : "—",
       ownerEmail: owner?.email ?? "—",
       employeeCount: members.length,
@@ -90,14 +95,11 @@ export default async function AdminPage() {
     };
   });
 
+  // The admin layout provides the navbar + scroll shell.
   return (
-    <div className="min-h-dvh bg-background">
-      <header className="border-b border-border bg-card px-6 py-4">
-        <h1 className="text-lg font-semibold">Admin Panel</h1>
-      </header>
-      <main className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6">
-        <AdminClient businesses={rows} />
-      </main>
-    </div>
+    <main className="mx-auto w-full max-w-5xl space-y-8 px-4 py-8 sm:px-6">
+      <h1 className="text-lg font-semibold">Admin Panel</h1>
+      <AdminClient businesses={rows} />
+    </main>
   );
 }

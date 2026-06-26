@@ -90,9 +90,9 @@ test.describe("MKT — homepage / pricing / contact / try", () => {
     expect(await checks.count()).toBeGreaterThanOrEqual(4);
   });
 
-  test("MKT-012 /pricing shows $150 and unlimited generations", async ({ page }) => {
+  test("MKT-012 /pricing shows $99 and unlimited generations", async ({ page }) => {
     await page.goto("/pricing");
-    await expect(page.getByText("$150")).toBeVisible();
+    await expect(page.getByText("$99")).toBeVisible();
     await expect(page.getByText(/unlimited generations/i).first()).toBeVisible();
   });
 
