@@ -1,6 +1,6 @@
 # Stripe Setup Guide — VisualBuild
 
-Step-by-step setup for billing VisualBuild contractors: the **$99/month (+ tax)** plan and the
+Step-by-step setup for billing VisualBuild contractors: the **$99/month** plan and the
 **14-day free trial**. Every field to fill in is listed below.
 
 ---
@@ -178,7 +178,7 @@ This is the whole loop once Stripe is set up:
 5. **Manual fallback:** if the webhook ever misses (e.g. someone paid via a bare link with no
    `client_reference_id`), you can still click **Mark active** in `/admin`.
 6. If a trial lapses before they pay, the app blocks generating (402 "free trial ended") and the
-   Billing tab shows **Upgrade — $99/month + tax**. Use **Restart 14-day trial** in `/admin` if you
+   Billing tab shows **Upgrade — $99/month**. Use **Restart 14-day trial** in `/admin` if you
    want to extend them.
 
 **Cancellations / failed renewals:** handled automatically — when Stripe reports the subscription
@@ -247,7 +247,7 @@ Dashboard → **Developers → Webhooks → + Add endpoint**:
 | Item | Value |
 |---|---|
 | Plan name | VisualBuild — Business |
-| Price | **$99.00 / month** (+ tax), recurring, Standard pricing |
+| Price | **$99.00 / month**, recurring, Standard pricing |
 | Currency | USD (optionally add CAD) |
 | Stripe trial | **None** (app handles the 14-day trial) |
 | Statement descriptor | `VISUALBUILD` |

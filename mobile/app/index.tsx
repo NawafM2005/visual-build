@@ -363,7 +363,7 @@ export default function Index() {
               <Text className="text-4xl font-bold text-foreground">
                 ${PLAN.monthly}
               </Text>
-              <Text className="text-sm text-muted-foreground ml-1">/ month + tax</Text>
+              <Text className="text-sm text-muted-foreground ml-1">/ month</Text>
             </View>
             <Text className="text-xs text-muted-foreground mb-4">
               One plan. Fixed price. {PLAN.generationsLabel.toLowerCase()} generations

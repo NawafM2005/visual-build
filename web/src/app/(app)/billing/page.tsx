@@ -61,7 +61,7 @@ export default async function BillingPage() {
             <>
               <h2 className="mt-1 text-2xl font-bold tracking-tight">Active</h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                You&apos;re on the {PLAN.name} plan — ${PLAN.monthly}/month + tax. Thanks for
+                You&apos;re on the {PLAN.name} plan — ${PLAN.monthly}/month. Thanks for
                 being with us.
               </p>
               {isOwner && (
@@ -100,14 +100,14 @@ export default async function BillingPage() {
                 {state === "canceled" ? "Subscription canceled" : "Your free trial has ended"}
               </h2>
               <p className="mt-1 text-sm text-muted-foreground">
-                Upgrade to the {PLAN.name} plan — ${PLAN.monthly}/month + tax, unlimited
+                Upgrade to the {PLAN.name} plan — ${PLAN.monthly}/month, unlimited
                 generations (fair use) — to keep generating.
               </p>
               {isOwner ? (
                 <div className="mt-4">
                   <SubscribeButton
                     subscribeUrl={subscribeUrl}
-                    label={`Upgrade — $${PLAN.monthly}/month + tax`}
+                    label={`Upgrade — $${PLAN.monthly}/month`}
                   />
                 </div>
               ) : (
@@ -130,7 +130,7 @@ export default async function BillingPage() {
             </div>
             <div className="text-right">
               <span className="text-2xl font-bold tracking-tight">${PLAN.monthly}</span>
-              <span className="text-sm text-muted-foreground"> / mo + tax</span>
+              <span className="text-sm text-muted-foreground"> / mo</span>
             </div>
           </div>
           <ul className="mt-4 space-y-2">
