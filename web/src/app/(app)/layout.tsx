@@ -36,15 +36,19 @@ export default async function AppLayout({
     );
   }
 
-  const showTrialEndedBanner = !!user.businessId && !user.hasAccess;
+  // Admin is identified by email (the account may be auto-linked to an
+  // "__admin__" business once it generates, so businessId isn't reliable).
+  const isAdmin = !!adminEmail && user.email === adminEmail;
+  const showTrialEndedBanner = !isAdmin && !!user.businessId && !user.hasAccess;
 
   return (
     <div className="flex h-dvh flex-col">
       <AppNav
-        businessName={user.businessName}
+        businessName={isAdmin ? "Admin" : user.businessName}
         userEmail={user.email}
         userName={user.name}
-        canBill={!!user.businessId}
+        canBill={!!user.businessId && !isAdmin}
+        isAdmin={isAdmin}
       />
       {showTrialEndedBanner && (
         <Link

@@ -24,6 +24,7 @@ export type BusinessRow = {
 };
 
 export default async function AdminPage() {
+  // Access is guarded in admin/layout.tsx (admin-email check → notFound).
   const admin = createAdminClient();
 
   // All businesses
@@ -94,14 +95,11 @@ export default async function AdminPage() {
     };
   });
 
+  // The admin layout provides the navbar + scroll shell.
   return (
-    <div className="min-h-dvh bg-background">
-      <header className="border-b border-border bg-card px-6 py-4">
-        <h1 className="text-lg font-semibold">Admin Panel</h1>
-      </header>
-      <main className="mx-auto max-w-5xl space-y-8 px-4 py-8 sm:px-6">
-        <AdminClient businesses={rows} />
-      </main>
-    </div>
+    <main className="mx-auto w-full max-w-5xl space-y-8 px-4 py-8 sm:px-6">
+      <h1 className="text-lg font-semibold">Admin Panel</h1>
+      <AdminClient businesses={rows} />
+    </main>
   );
 }

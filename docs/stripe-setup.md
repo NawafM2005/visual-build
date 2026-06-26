@@ -1,6 +1,6 @@
 # Stripe Setup Guide — VisualBuild
 
-Step-by-step setup for billing VisualBuild contractors: the **$150/month** plan and the
+Step-by-step setup for billing VisualBuild contractors: the **$99/month (+ tax)** plan and the
 **14-day free trial**. Every field to fill in is listed below.
 
 ---
@@ -12,7 +12,7 @@ VisualBuild's billing is **Stripe Payment Link + webhook**. The split:
 | Piece | Who handles it |
 |---|---|
 | **14-day free trial** | The **app**, automatically. New businesses start a 14-day trial on creation (`subscription_status = 'trialing'`, `trial_ends_at = now + 14 days`). No card required. |
-| **Taking payment ($150/mo)** | **Stripe**, via a Payment Link you send the contractor. |
+| **Taking payment ($99/mo)** | **Stripe**, via a Payment Link you send the contractor. |
 | **Turning access on after they pay** | **Automatic** — the webhook (`/api/stripe/webhook`) flips the business to **Active** when Stripe confirms the payment. Manual **Mark active** in `/admin` remains as a fallback. |
 | **Revoking on cancel / failed renewal** | **Automatic** — the webhook sets the business to **Canceled** and access is blocked immediately. |
 
@@ -86,7 +86,7 @@ In the same product form, under **Pricing**:
 | Field | Value |
 |---|---|
 | **Pricing model** | **Standard pricing** (a flat amount — **not** tiered or usage-based) |
-| **Price** | `150.00` |
+| **Price** | `99.00` |
 | **Currency** | `USD` |
 | **Billing period** | **Recurring → Monthly** |
 | **Include tax in price** | leave off (handle tax separately if needed) |
@@ -105,7 +105,7 @@ This is the URL you'll send contractors and put in the app's env var.
 Dashboard → **Payment Links** → **+ New** (or **Create payment link**).
 
 1. **Type:** choose **Subscription** (recurring).
-2. **Product:** select **VisualBuild — Business / $150.00 / month**.
+2. **Product:** select **VisualBuild — Business / $99.00 / month**.
 3. **Free trial:** **OFF / none.** ⚠️ Leave this disabled — the app already gives the 14-day
    trial. (This is the most important setting on this page.)
 4. **Options** (expand "More options"):
@@ -158,7 +158,7 @@ US sales tax / Canadian GST-HST automatically. You'll need to register your tax 
 3. **Repeat §1–§5 in live mode** (products and Payment Links don't carry over from test).
 4. Copy the **live** Payment Link → update `STRIPE_PAYMENT_LINK` in **Vercel (Production)** →
    redeploy.
-5. Do one real $150 test purchase (you can refund it from the dashboard) to confirm the flow.
+5. Do one real $99 test purchase (you can refund it from the dashboard) to confirm the flow.
 
 ---
 
@@ -171,14 +171,14 @@ This is the whole loop once Stripe is set up:
 2. Contractor uses it during the trial. In `/admin` the business shows a **Trialing** badge with
    the end date.
 3. **When they agree to continue:** send them the Payment Link (or they tap **Subscribe** on the
-   Billing tab). They pay $150/mo in Stripe.
+   Billing tab). They pay $99/mo in Stripe.
 4. **The webhook auto-activates them** — on `checkout.session.completed` the app flips the
    business to **Active** (no manual step needed) and records the Stripe customer/subscription IDs.
    The `client_reference_id` ties the payment to the right business.
 5. **Manual fallback:** if the webhook ever misses (e.g. someone paid via a bare link with no
    `client_reference_id`), you can still click **Mark active** in `/admin`.
 6. If a trial lapses before they pay, the app blocks generating (402 "free trial ended") and the
-   Billing tab shows **Upgrade — $150/month**. Use **Restart 14-day trial** in `/admin` if you
+   Billing tab shows **Upgrade — $99/month + tax**. Use **Restart 14-day trial** in `/admin` if you
    want to extend them.
 
 **Cancellations / failed renewals:** handled automatically — when Stripe reports the subscription
@@ -247,7 +247,7 @@ Dashboard → **Developers → Webhooks → + Add endpoint**:
 | Item | Value |
 |---|---|
 | Plan name | VisualBuild — Business |
-| Price | **$150.00 / month**, recurring, Standard pricing |
+| Price | **$99.00 / month** (+ tax), recurring, Standard pricing |
 | Currency | USD (optionally add CAD) |
 | Stripe trial | **None** (app handles the 14-day trial) |
 | Statement descriptor | `VISUALBUILD` |

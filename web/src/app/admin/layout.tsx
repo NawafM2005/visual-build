@@ -17,7 +17,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <div className="flex h-dvh flex-col">
-      <AppNav businessName="Admin" userEmail={user.email ?? ""} />
+      <AppNav businessName="Admin" userEmail={user.email ?? ""} canBill={false} isAdmin />
       <div className="flex flex-1 flex-col min-h-0 overflow-y-auto pb-14 md:pb-0">
         {children}
       </div>

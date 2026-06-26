@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { LayoutDashboard, BarChart2, Layers, CreditCard, LogOut } from "lucide-react";
+import { LayoutDashboard, BarChart2, Layers, CreditCard, Shield, LogOut } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
 
@@ -14,17 +14,23 @@ const BASE_TABS = [
 ] as const;
 
 const BILLING_TAB = { href: "/billing", label: "Billing", icon: CreditCard } as const;
+const ADMIN_TAB = { href: "/admin", label: "Admin", icon: Shield } as const;
 
 type Props = {
   businessName: string;
   userEmail: string;
   userName?: string | null;
   canBill?: boolean;
+  isAdmin?: boolean;
 };
 
-export default function AppNav({ businessName, userEmail, userName, canBill }: Props) {
+export default function AppNav({ businessName, userEmail, userName, canBill, isAdmin }: Props) {
   const userLabel = userName?.trim() ? userName : userEmail;
-  const tabs = canBill ? [...BASE_TABS, BILLING_TAB] : BASE_TABS;
+  const tabs = [
+    ...BASE_TABS,
+    ...(canBill ? [BILLING_TAB] : []),
+    ...(isAdmin ? [ADMIN_TAB] : []),
+  ];
   const pathname = usePathname();
   const router = useRouter();
 

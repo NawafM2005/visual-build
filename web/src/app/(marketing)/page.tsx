@@ -795,7 +795,7 @@ export default function HomePage() {
                 One tool that pays for itself<br className="hidden sm:block" /> the first deal it closes.
               </h2>
               <p className="mt-4 text-base text-muted-foreground sm:text-lg">
-                ${PLAN.monthly}/month covers your whole team:{" "}
+                ${PLAN.monthly}/month + tax covers your whole team:{" "}
                 {PLAN.generationsLabel.toLowerCase()} generations, every category, custom prompts,
                 address search, cleanup, and enhance baked in. Start with a{" "}
                 {PLAN.trialDays}-day free trial — no credit card.
@@ -825,7 +825,7 @@ export default function HomePage() {
               </div>
               <div className="mt-3 flex items-baseline gap-1">
                 <span className="text-4xl font-bold tracking-tight">${PLAN.monthly}</span>
-                <span className="text-sm text-muted-foreground">/ month</span>
+                <span className="text-sm text-muted-foreground">/ month + tax</span>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
                 {PLAN.generationsLabel} generations · all categories · whole team

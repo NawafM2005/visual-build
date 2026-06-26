@@ -14,11 +14,21 @@ export type UsageEmployee = {
 export type UsageTrendPoint = { label: string; count: number };
 export type UsageCategoryPoint = { label: string; count: number };
 
+// Effective billing access, computed server-side (the same source of truth the
+// generate routes enforce). Mobile reads these to show the "subscribe on the
+// web" banner so it mirrors the web's checks.
+export type AccessState = "active" | "trialing" | "expired" | "canceled";
+
 export type GetUsageResponse = {
   cap: number;
   businessName: string;
   thisMonth: number;
   lastMonth: number;
+  // Billing / trial state.
+  subscriptionStatus: string;
+  trialEndsAt: string | null;
+  accessState: AccessState;
+  hasAccess: boolean;
   employees: UsageEmployee[];
   // Analytics for the charts. monthlyTrend: last 12 months (tamper-proof
   // monthly_usage). daily: current month per-day (generations table).
