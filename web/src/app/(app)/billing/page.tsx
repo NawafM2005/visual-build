@@ -1,5 +1,6 @@
+import Image from "next/image";
 import { redirect } from "next/navigation";
-import { ArrowRight, Check, MessageCircle, Phone } from "lucide-react";
+import { ArrowRight, Check, Lock, MessageCircle, Phone } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { CONTACT } from "@/lib/contact";
 import { PLAN } from "@/lib/pricing";
@@ -203,14 +204,29 @@ function SubscribeButton({
     );
   }
   return (
-    <a
-      href={subscribeUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand px-4 py-3 text-sm font-semibold text-brand-foreground transition hover:opacity-90 sm:w-auto"
-    >
-      {label}
-      <ArrowRight className="size-4" aria-hidden />
-    </a>
+    <div className="flex flex-col items-start gap-2">
+      <a
+        href={subscribeUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        style={{ backgroundColor: "#635BFF" }}
+        className="inline-flex w-full items-center justify-center gap-2.5 rounded-xl px-4 py-3 text-sm font-semibold text-white transition hover:opacity-90 sm:w-auto"
+      >
+        <Image
+          src="/stripeLogo.png"
+          alt="Stripe"
+          width={960}
+          height={400}
+          className="h-4 w-auto brightness-0 invert"
+        />
+        <span className="h-4 w-px bg-white/30" aria-hidden />
+        {label}
+        <ArrowRight className="size-4" aria-hidden />
+      </a>
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <Lock className="size-3" aria-hidden />
+        Secure checkout — powered by Stripe
+      </p>
+    </div>
   );
 }
