@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ChevronDown, ChevronRight, Loader2 } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronRight, Loader2, Search } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { accessState, type AccessState } from "@/lib/billing";
@@ -21,6 +21,18 @@ const inputCls =
   "w-full rounded-lg border border-border bg-background px-3 py-2 text-sm placeholder:text-muted-foreground focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand";
 const labelCls = "mb-1 block text-xs font-medium";
 
+function StatCard({ label, value, badgeClass }: { label: string; value: number; badgeClass?: string }) {
+  return (
+    <div className="rounded-2xl border border-border bg-card p-4">
+      <div className="flex items-center gap-1.5">
+        {badgeClass && <span className={cn("size-2 shrink-0 rounded-full", badgeClass)} aria-hidden />}
+        <p className="text-[11px] font-medium uppercase leading-tight tracking-wide text-muted-foreground">{label}</p>
+      </div>
+      <p className="mt-1.5 text-2xl font-bold tabular-nums">{value}</p>
+    </div>
+  );
+}
+
 function ErrorMsg({ text }: { text: string }) {
   return (
     <div className="flex items-center gap-2 rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive">
@@ -30,8 +42,18 @@ function ErrorMsg({ text }: { text: string }) {
   );
 }
 
-export default function AdminClient({ businesses }: Props) {
+export default function AdminClient({ businesses: initialBusinesses }: Props) {
   const router = useRouter();
+
+  // Local mirror of the server data so billing mutations render instantly.
+  // When router.refresh() delivers a fresh prop, reconcile to it (React's
+  // "adjust state during render" pattern — no effect needed).
+  const [businesses, setBusinesses] = useState(initialBusinesses);
+  const [syncedBusinesses, setSyncedBusinesses] = useState(initialBusinesses);
+  if (initialBusinesses !== syncedBusinesses) {
+    setSyncedBusinesses(initialBusinesses);
+    setBusinesses(initialBusinesses);
+  }
 
   // ── Create Business ────────────────────────────────────────────────────
   const [bizName, setBizName] = useState("");
@@ -107,14 +129,37 @@ export default function AdminClient({ businesses }: Props) {
   }
 
   // ── Billing status controls ────────────────────────────────────────────
-  const [billingBusyId, setBillingBusyId] = useState<string | null>(null);
+  // Tracks the in-flight action (business + target status) so we can show a
+  // spinner on the clicked button and disable the whole group against spamming.
+  const [billingBusy, setBillingBusy] = useState<{ id: string; status: string } | null>(null);
+
+  // ── Overview stats + search ────────────────────────────────────────────
+  const stats = useMemo(() => {
+    const counts: Record<AccessState, number> = { active: 0, trialing: 0, expired: 0, canceled: 0 };
+    let generations = 0;
+    for (const b of businesses) {
+      counts[accessState({ subscription_status: b.subscriptionStatus, trial_ends_at: b.trialEndsAt })]++;
+      generations += b.generationsThisMonth;
+    }
+    return { total: businesses.length, counts, generations };
+  }, [businesses]);
+
+  const [search, setSearch] = useState("");
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    if (!q) return businesses;
+    return businesses.filter((b) =>
+      [b.name, b.ownerLabel, b.ownerEmail].some((s) => s.toLowerCase().includes(q)),
+    );
+  }, [businesses, search]);
 
   async function updateBilling(
     biz: BusinessRow,
-    payload: { subscriptionStatus?: string; trialEndsAt?: string },
+    payload: { subscriptionStatus: string; trialEndsAt?: string },
     successMsg: string,
   ) {
-    setBillingBusyId(biz.id);
+    if (billingBusy) return; // guard against double-clicks / spam
+    setBillingBusy({ id: biz.id, status: payload.subscriptionStatus });
     try {
       const res = await fetch("/api/admin/businesses", {
         method: "PATCH",
@@ -123,12 +168,25 @@ export default function AdminClient({ businesses }: Props) {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "Failed");
+      // A billing action only changes status/trial, both known here, so update
+      // local state directly. We deliberately skip router.refresh(): a re-fetch
+      // can race ahead of the DB write becoming visible and revert the badge.
+      setBusinesses((prev) =>
+        prev.map((b) =>
+          b.id === biz.id
+            ? {
+                ...b,
+                subscriptionStatus: payload.subscriptionStatus,
+                trialEndsAt: payload.trialEndsAt ?? b.trialEndsAt,
+              }
+            : b,
+        ),
+      );
       toast.success(successMsg);
-      router.refresh();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Failed");
     } finally {
-      setBillingBusyId(null);
+      setBillingBusy(null);
     }
   }
 
@@ -285,23 +343,48 @@ export default function AdminClient({ businesses }: Props) {
         </section>
       </div>
 
+      {/* ── Overview stats ──────────────────────────────────────────── */}
+      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+        <StatCard label="Businesses" value={stats.total} />
+        <StatCard label="Active" value={stats.counts.active} badgeClass={STATUS_BADGE.active} />
+        <StatCard label="Trialing" value={stats.counts.trialing} badgeClass={STATUS_BADGE.trialing} />
+        <StatCard label="Expired" value={stats.counts.expired} badgeClass={STATUS_BADGE.expired} />
+        <StatCard label="Canceled" value={stats.counts.canceled} badgeClass={STATUS_BADGE.canceled} />
+        <StatCard label="Gens / mo" value={stats.generations} />
+      </section>
+
       {/* ── Businesses list ─────────────────────────────────────────── */}
       <section className="overflow-hidden rounded-2xl border border-border bg-card">
-        <div className="border-b border-border px-5 py-3.5">
+        <div className="flex flex-col gap-3 border-b border-border px-5 py-3.5 sm:flex-row sm:items-center sm:justify-between">
           <h2 className="text-sm font-semibold">
             Businesses{" "}
             <span className="ml-1 text-xs font-normal text-muted-foreground">
-              ({businesses.length})
+              ({search.trim() ? `${filtered.length} of ${businesses.length}` : businesses.length})
             </span>
           </h2>
+          <div className="relative sm:w-64">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search name or owner…"
+              aria-label="Search businesses"
+              className={cn(inputCls, "pl-8")}
+            />
+          </div>
         </div>
         {businesses.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-muted-foreground">
             No businesses yet.
           </p>
+        ) : filtered.length === 0 ? (
+          <p className="px-5 py-8 text-center text-sm text-muted-foreground">
+            No businesses match &ldquo;{search.trim()}&rdquo;.
+          </p>
         ) : (
           <ul className="divide-y divide-border">
-            {businesses.map((biz) => {
+            {filtered.map((biz) => {
               const pct = biz.cap > 0 ? Math.round((biz.generationsThisMonth / biz.cap) * 100) : 0;
               const isExpanded = expanded.has(biz.id);
               const bizState = accessState({
@@ -358,46 +441,61 @@ export default function AdminClient({ businesses }: Props) {
                         Billing
                       </p>
                       <div className="mb-4 flex flex-col gap-2 rounded-lg border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
-                        <p className="text-xs text-muted-foreground">
-                          Status: <span className="font-medium capitalize text-foreground">{biz.subscriptionStatus}</span>
+                        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                          <span className={cn("rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize", STATUS_BADGE[bizState])}>
+                            {bizState}
+                          </span>
+                          <span className="capitalize">({biz.subscriptionStatus})</span>
                           {biz.trialEndsAt
                             ? ` · trial ends ${new Date(biz.trialEndsAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`
                             : ""}
                         </p>
-                        <div className="flex flex-wrap gap-2">
-                          <button
-                            type="button"
-                            disabled={billingBusyId === biz.id}
-                            onClick={() => updateBilling(biz, { subscriptionStatus: "active" }, `${biz.name} marked active`)}
-                            className="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground transition hover:opacity-90 disabled:opacity-50"
-                          >
-                            Mark active
-                          </button>
-                          <button
-                            type="button"
-                            disabled={billingBusyId === biz.id}
-                            onClick={() => {
-                              const end = new Date();
-                              end.setDate(end.getDate() + 14);
-                              updateBilling(
-                                biz,
-                                { subscriptionStatus: "trialing", trialEndsAt: end.toISOString() },
-                                `${biz.name} set to a fresh 14-day trial`,
-                              );
-                            }}
-                            className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium transition hover:bg-muted disabled:opacity-50"
-                          >
-                            Restart 14-day trial
-                          </button>
-                          <button
-                            type="button"
-                            disabled={billingBusyId === biz.id}
-                            onClick={() => updateBilling(biz, { subscriptionStatus: "canceled" }, `${biz.name} canceled`)}
-                            className="rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-destructive transition hover:bg-muted disabled:opacity-50"
-                          >
-                            Cancel
-                          </button>
-                        </div>
+                        {(() => {
+                          const busy = billingBusy?.id === biz.id;
+                          const Spinner = () => <Loader2 className="size-3.5 animate-spin" aria-hidden />;
+                          return (
+                            <div className="flex flex-wrap gap-2">
+                              <button
+                                type="button"
+                                disabled={busy || bizState === "active"}
+                                title={bizState === "active" ? "Already active" : undefined}
+                                onClick={() => updateBilling(biz, { subscriptionStatus: "active" }, `${biz.name} marked active`)}
+                                className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-brand-foreground transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {busy && billingBusy?.status === "active" && <Spinner />}
+                                Mark active
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy || bizState === "trialing"}
+                                title={bizState === "trialing" ? "Already on a trial" : undefined}
+                                onClick={() => {
+                                  const end = new Date();
+                                  end.setDate(end.getDate() + 14);
+                                  updateBilling(
+                                    biz,
+                                    { subscriptionStatus: "trialing", trialEndsAt: end.toISOString() },
+                                    `${biz.name} set to a fresh 14-day trial`,
+                                  );
+                                }}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {busy && billingBusy?.status === "trialing" && <Spinner />}
+                                Restart 14-day trial
+                              </button>
+                              <button
+                                type="button"
+                                disabled={busy || bizState === "canceled"}
+                                title={bizState === "canceled" ? "Already canceled" : undefined}
+                                onClick={() => updateBilling(biz, { subscriptionStatus: "canceled" }, `${biz.name} canceled`)}
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-xs font-medium text-destructive transition hover:bg-muted disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                {busy && billingBusy?.status === "canceled" && <Spinner />}
+                                Cancel
+                              </button>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
