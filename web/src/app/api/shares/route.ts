@@ -40,6 +40,20 @@ export async function POST(req: Request) {
     .single();
   if (!gen) return NextResponse.json({ error: "Generation not found" }, { status: 404 });
 
+  // Idempotent: reuse an existing public link for this generation rather than
+  // minting a duplicate on every click (duplicates would leak past a revoke,
+  // since the UI only knows about one share id).
+  const { data: existing } = await supabase
+    .from("shares")
+    .select("id")
+    .eq("generation_id", generationId)
+    .eq("business_id", businessId)
+    .eq("is_public", true)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (existing) return NextResponse.json({ shareId: existing.id });
+
   const { data: share, error: shareErr } = await supabase
     .from("shares")
     .insert({ generation_id: generationId, business_id: businessId, is_public: true })

@@ -7,6 +7,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { cleanupHousePhoto } from "@/lib/gemini";
+import { clientIp, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -16,7 +17,14 @@ const ALLOWED_MIMES = new Set(["image/jpeg", "image/png"]);
 const MAX_TRIES = 3;
 const COOKIE_NAME = "vb_try_count";
 
+// Shares the paid-Gemini per-IP budget with /api/try (same key + limits).
+const AI_IP_LIMIT = 30;
+const AI_IP_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+
 export async function POST(req: Request) {
+  const rl = rateLimit(`try-ai:${clientIp(req)}`, AI_IP_LIMIT, AI_IP_WINDOW_MS);
+  if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
+
   const cookieStore = await cookies();
   const countRaw = cookieStore.get(COOKIE_NAME)?.value ?? "0";
   const count = Math.max(0, parseInt(countRaw, 10) || 0);

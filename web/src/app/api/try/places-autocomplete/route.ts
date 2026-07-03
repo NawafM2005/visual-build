@@ -1,8 +1,10 @@
 // Anonymous Places autocomplete proxy for the public /try page.
-// Unlimited — address browsing doesn't count toward the visitor's
-// 3-action budget (vb_try_count). Only Cleanup and Generate do.
+// Address browsing doesn't count toward the visitor's 3-action budget
+// (vb_try_count) — only Cleanup and Generate do — but it is capped per-IP to
+// stop abusive loops against the paid Places API (see IP_LIMIT below).
 
 import { NextResponse } from "next/server";
+import { clientIp, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 10;
@@ -10,6 +12,12 @@ export const maxDuration = 10;
 const MIN_LEN = 3;
 const MAX_LEN = 250;
 const MAX_SESSION_TOKEN_LEN = 100;
+
+// Fires per keystroke (debounced) during address entry, so the ceiling is high
+// — it's here to cap an abusive loop against the paid Places API, not honest
+// typing. Per-IP, per serverless instance. See lib/rate-limit.
+const IP_LIMIT = 300;
+const IP_WINDOW_MS = 60 * 60 * 1000; // 1 hour
 
 type GooglePrediction = {
   place_id: string;
@@ -19,6 +27,9 @@ type GooglePrediction = {
 type GoogleResponse = { status: string; predictions?: GooglePrediction[] };
 
 export async function POST(req: Request) {
+  const rl = rateLimit(`try-ac:${clientIp(req)}`, IP_LIMIT, IP_WINDOW_MS);
+  if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
+
   let body: unknown;
   try {
     body = await req.json();

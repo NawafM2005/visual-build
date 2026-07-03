@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { generateEdit } from "@/lib/gemini";
 import { CATEGORIES, getOption, type CategoryId } from "@/lib/categories";
+import { clientIp, rateLimit, tooManyRequests } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -12,7 +13,16 @@ const ALLOWED_CATEGORIES = new Set<string>(CATEGORIES.map((c) => c.id));
 const MAX_TRIES = 3;
 const COOKIE_NAME = "vb_try_count";
 
+// Per-IP ceiling shared with /api/try/cleanup (both hit the paid Gemini model).
+// Sits above the 3-per-browser cookie budget so honest NAT'd offices aren't
+// blocked, but a cookie-stripping loop can't run unbounded. See lib/rate-limit.
+const AI_IP_LIMIT = 30;
+const AI_IP_WINDOW_MS = 60 * 60 * 1000; // 1 hour
+
 export async function POST(req: Request) {
+  const rl = rateLimit(`try-ai:${clientIp(req)}`, AI_IP_LIMIT, AI_IP_WINDOW_MS);
+  if (!rl.ok) return tooManyRequests(rl.retryAfterSeconds);
+
   const cookieStore = await cookies();
   const countRaw = cookieStore.get(COOKIE_NAME)?.value ?? "0";
   const count = Math.max(0, parseInt(countRaw, 10) || 0);
