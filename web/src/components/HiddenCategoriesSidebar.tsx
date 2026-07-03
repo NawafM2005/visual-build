@@ -137,7 +137,7 @@ export default function HiddenCategoriesSidebar({
         type="button"
         onClick={() => setMobileOpen(true)}
         aria-label={`Hidden categories (${totalHidden})`}
-        className="fixed bottom-4 right-4 z-40 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-lg transition hover:bg-muted lg:hidden"
+        className="fixed bottom-20 right-4 z-40 inline-flex items-center gap-2 rounded-full border border-border bg-card px-4 py-2.5 text-sm font-semibold text-foreground shadow-lg transition hover:bg-muted md:bottom-4 lg:hidden"
       >
         <EyeOff className="size-4" aria-hidden />
         Hidden

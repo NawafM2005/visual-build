@@ -323,7 +323,7 @@ export default function CategoriesClient({
           {visibleCustomCategories.length === 0 ? (
             <p className="rounded-xl border border-dashed border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
               {customCategories.length === 0
-                ? "None yet. Add a custom category to extend the dashboard beyond the built-in five."
+                ? `None yet. Add a custom category to extend the dashboard beyond the ${categories.length} built-in categories.`
                 : "All custom categories hidden. Restore them from the panel on the right."}
             </p>
           ) : (

@@ -1,6 +1,7 @@
 import { MessageCircle } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { CONTACT } from "@/lib/contact";
+import { PLAN } from "@/lib/pricing";
 import UsageCharts from "@/components/UsageCharts";
 import {
   getAllBusinessTeams,
@@ -175,7 +176,7 @@ export default async function UsagePage() {
           <p className="text-xs font-medium uppercase tracking-widest text-muted-foreground">
             Plan
           </p>
-          <h2 className="mt-0.5 text-lg font-semibold">Standard</h2>
+          <h2 className="mt-0.5 text-lg font-semibold">{PLAN.name}</h2>
           <ul className="mt-3 flex flex-col gap-1.5 sm:grid sm:grid-cols-2 sm:gap-2">
             {[
               "Unlimited generations (fair use)",
