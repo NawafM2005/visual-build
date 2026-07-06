@@ -1519,22 +1519,6 @@ export default function DashboardClient({
           </div>
         )}
 
-        {/* Mobile result-action row — sits with the result, under the image,
-            so the estimate is reachable where the user is looking. */}
-        {currentOriginalUrl && viewingGenerationId && viewingGeneration?.category_id && (
-          <div className="flex shrink-0 items-center gap-2 border-t border-border px-4 py-2 md:hidden">
-            <button
-              type="button"
-              onClick={() => setEstimateOpen(true)}
-              aria-label="Get a quote estimate for this generation"
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-brand bg-card px-3 py-2 text-sm font-semibold text-brand transition hover:bg-brand/10 active:bg-brand/15"
-            >
-              <Calculator className="size-4" aria-hidden />
-              Get estimate
-            </button>
-          </div>
-        )}
-
         {/* Desktop action bar */}
         {currentOriginalUrl && (
           <div className="hidden shrink-0 flex-wrap items-center gap-2 border-t border-border px-4 py-2 md:flex lg:px-5">
@@ -1688,21 +1672,17 @@ export default function DashboardClient({
                   </button>
                 </>
               )}
-              <label className="inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-2 py-1.5 text-xs font-medium hover:bg-muted">
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png"
-                  className="sr-only"
-                  disabled={isGenerating || isCleaning || isEnhancing}
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) handleFile(f);
-                    e.target.value = "";
-                  }}
-                />
-                <RefreshCcw className="size-3.5" aria-hidden />
-                New photo
-              </label>
+              {viewingGenerationId && viewingGeneration?.category_id && (
+                <button
+                  type="button"
+                  onClick={() => setEstimateOpen(true)}
+                  aria-label="Get a quote estimate for this generation"
+                  className="inline-flex flex-1 items-center justify-center gap-1 rounded-lg border border-brand bg-card px-2 py-1.5 text-xs font-semibold text-brand transition hover:bg-brand/10 active:bg-brand/15"
+                >
+                  <Calculator className="size-3.5" aria-hidden />
+                  Get estimate
+                </button>
+              )}
             </div>
           )}
         </div>

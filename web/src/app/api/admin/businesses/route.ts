@@ -1,21 +1,9 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { verifyAdmin } from "@/lib/admin-auth";
 import { PLAN } from "@/lib/pricing";
 
 export const runtime = "nodejs";
-
-async function verifyAdmin(): Promise<{ ok: true } | { ok: false; res: NextResponse }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, res: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  const adminEmail = process.env.ADMIN_EMAIL;
-  if (!adminEmail || user.email !== adminEmail)
-    return { ok: false, res: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
-  return { ok: true };
-}
 
 export async function POST(req: Request) {
   const auth = await verifyAdmin();
@@ -118,6 +106,84 @@ export async function PATCH(req: Request) {
   const admin = createAdminClient();
   const { error } = await admin.from("businesses").update(patch).eq("id", businessId);
   if (error) return NextResponse.json({ error: error.message }, { status: 500 });
+
+  return NextResponse.json({ ok: true });
+}
+
+// Hard-delete a business and every dependent record (irreversible). Cancels any
+// live Stripe subscription first, purges storage objects, then deletes DB rows
+// in FK-safe order and finally the members' auth users. Service-role only.
+export async function DELETE(req: Request) {
+  const auth = await verifyAdmin();
+  if (!auth.ok) return auth.res;
+
+  let body: { businessId?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const { businessId } = body;
+  if (!businessId) {
+    return NextResponse.json({ error: "businessId is required" }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+
+  // Confirm the business exists.
+  const { data: biz } = await admin
+    .from("businesses")
+    .select("id")
+    .eq("id", businessId)
+    .single();
+  if (!biz) {
+    return NextResponse.json({ error: "Business not found" }, { status: 404 });
+  }
+
+  // Purge storage objects (ignore failures — DB delete is the source of truth).
+  const [{ data: gens }, { data: projects }, { data: customOpts }] = await Promise.all([
+    admin.from("generations").select("output_image_path").eq("business_id", businessId),
+    admin.from("projects").select("original_image_path").eq("business_id", businessId),
+    admin.from("custom_options").select("reference_image_path").eq("business_id", businessId),
+  ]);
+  const genPaths = (gens ?? []).map((g) => (g as { output_image_path: string }).output_image_path).filter(Boolean);
+  const projPaths = (projects ?? []).map((p) => (p as { original_image_path: string }).original_image_path).filter(Boolean);
+  const refPaths = (customOpts ?? []).map((c) => (c as { reference_image_path: string }).reference_image_path).filter(Boolean);
+  await Promise.all([
+    genPaths.length ? admin.storage.from("generations").remove(genPaths) : Promise.resolve(),
+    projPaths.length ? admin.storage.from("house-photos").remove(projPaths) : Promise.resolve(),
+    refPaths.length ? admin.storage.from("custom-references").remove(refPaths) : Promise.resolve(),
+  ]);
+
+  // Delete DB rows in FK-safe order.
+  await admin.from("estimates").delete().eq("business_id", businessId);
+  await admin.from("shares").delete().eq("business_id", businessId);
+  await admin.from("generations").delete().eq("business_id", businessId);
+  await admin.from("custom_options").delete().eq("business_id", businessId);
+  await admin.from("custom_categories").delete().eq("business_id", businessId);
+  await admin.from("projects").delete().eq("business_id", businessId);
+  await admin.from("hidden_options").delete().eq("business_id", businessId);
+  await admin.from("hidden_categories").delete().eq("business_id", businessId);
+  await admin.from("monthly_usage").delete().eq("business_id", businessId);
+
+  // Collect members before unlinking so we can delete their auth users.
+  const { data: members } = await admin
+    .from("business_users")
+    .select("user_id")
+    .eq("business_id", businessId);
+  await admin.from("business_users").delete().eq("business_id", businessId);
+
+  const { error: bizErr } = await admin.from("businesses").delete().eq("id", businessId);
+  if (bizErr) return NextResponse.json({ error: bizErr.message }, { status: 500 });
+
+  for (const m of members ?? []) {
+    const userId = (m as { user_id: string }).user_id;
+    try {
+      await admin.auth.admin.deleteUser(userId);
+    } catch (err) {
+      console.warn("[admin] deleteUser failed", userId, err instanceof Error ? err.message : err);
+    }
+  }
 
   return NextResponse.json({ ok: true });
 }

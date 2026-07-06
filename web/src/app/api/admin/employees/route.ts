@@ -1,20 +1,8 @@
 import { NextResponse } from "next/server";
-import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { verifyAdmin } from "@/lib/admin-auth";
 
 export const runtime = "nodejs";
-
-async function verifyAdmin(): Promise<{ ok: true } | { ok: false; res: NextResponse }> {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) return { ok: false, res: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) };
-  const adminEmail = process.env.ADMIN_EMAIL;
-  if (!adminEmail || user.email !== adminEmail)
-    return { ok: false, res: NextResponse.json({ error: "Forbidden" }, { status: 403 }) };
-  return { ok: true };
-}
 
 export async function POST(req: Request) {
   const auth = await verifyAdmin();
@@ -63,4 +51,58 @@ export async function POST(req: Request) {
   }
 
   return NextResponse.json({ userId: authUser.user.id });
+}
+
+// Remove an employee from a business: unlink and delete their auth user. Refuses
+// to remove a sole owner (use delete-business instead).
+export async function DELETE(req: Request) {
+  const auth = await verifyAdmin();
+  if (!auth.ok) return auth.res;
+
+  let body: { businessId?: string; userId?: string };
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+  }
+  const { businessId, userId } = body;
+  if (!businessId?.trim() || !userId?.trim()) {
+    return NextResponse.json({ error: "businessId and userId are required" }, { status: 400 });
+  }
+
+  const admin = createAdminClient();
+
+  // Look up the target membership + the full roster to protect the last owner.
+  const { data: members } = await admin
+    .from("business_users")
+    .select("user_id, role")
+    .eq("business_id", businessId.trim());
+  const target = (members ?? []).find((m) => (m as { user_id: string }).user_id === userId.trim());
+  if (!target) {
+    return NextResponse.json({ error: "Member not found in this business" }, { status: 404 });
+  }
+  if ((target as { role: string }).role === "owner") {
+    const ownerCount = (members ?? []).filter((m) => (m as { role: string }).role === "owner").length;
+    if (ownerCount <= 1) {
+      return NextResponse.json(
+        { error: "Cannot remove the sole owner — delete the business instead." },
+        { status: 400 },
+      );
+    }
+  }
+
+  const { error: unlinkErr } = await admin
+    .from("business_users")
+    .delete()
+    .eq("business_id", businessId.trim())
+    .eq("user_id", userId.trim());
+  if (unlinkErr) return NextResponse.json({ error: unlinkErr.message }, { status: 500 });
+
+  try {
+    await admin.auth.admin.deleteUser(userId.trim());
+  } catch (err) {
+    console.warn("[admin] deleteUser failed", userId, err instanceof Error ? err.message : err);
+  }
+
+  return NextResponse.json({ ok: true });
 }

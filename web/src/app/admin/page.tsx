@@ -12,9 +12,12 @@ export type BusinessMember = {
 export type BusinessRow = {
   id: string;
   name: string;
+  plan: string;
   cap: number;
   subscriptionStatus: string;
   trialEndsAt: string | null;
+  stripeCustomerId: string | null;
+  stripeSubscriptionId: string | null;
   ownerLabel: string;
   ownerEmail: string;
   employeeCount: number;
@@ -30,7 +33,7 @@ export default async function AdminPage() {
   // All businesses
   const { data: businesses } = await admin
     .from("businesses")
-    .select("id, name, monthly_generation_cap, subscription_status, trial_ends_at, created_at")
+    .select("id, name, plan, monthly_generation_cap, subscription_status, trial_ends_at, stripe_customer_id, stripe_subscription_id, created_at")
     .order("created_at", { ascending: false });
 
   // All business_users (now includes name)
@@ -83,9 +86,12 @@ export default async function AdminPage() {
     return {
       id: biz.id,
       name: biz.name,
+      plan: (biz as { plan?: string }).plan ?? "standard",
       cap: biz.monthly_generation_cap,
       subscriptionStatus: (biz as { subscription_status?: string }).subscription_status ?? "trialing",
       trialEndsAt: (biz as { trial_ends_at?: string | null }).trial_ends_at ?? null,
+      stripeCustomerId: (biz as { stripe_customer_id?: string | null }).stripe_customer_id ?? null,
+      stripeSubscriptionId: (biz as { stripe_subscription_id?: string | null }).stripe_subscription_id ?? null,
       ownerLabel: owner ? (owner.name?.trim() || owner.email) : "—",
       ownerEmail: owner?.email ?? "—",
       employeeCount: members.length,

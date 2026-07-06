@@ -2,11 +2,17 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { AlertCircle, ChevronDown, ChevronRight, Loader2, Search } from "lucide-react";
+import { AlertCircle, ChevronDown, ChevronRight, Images, Loader2, Search, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { accessState, type AccessState } from "@/lib/billing";
 import type { BusinessRow } from "./page";
+import type { AdminGenerationThumb } from "@/app/api/admin/businesses/[id]/generations/route";
+
+function fmtDate(iso: string | null | undefined): string {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+}
 
 type Props = { businesses: BusinessRow[] };
 
@@ -92,9 +98,83 @@ export default function AdminClient({ businesses: initialBusinesses }: Props) {
     setExpanded((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
-      else next.add(id);
+      else {
+        next.add(id);
+        // Lazy-load generations on first open.
+        void loadGenerations(id);
+      }
       return next;
     });
+  }
+
+  // ── Generations gallery (per business, lazy) ───────────────────────────
+  const [gensInfo, setGensInfo] = useState<Record<string, AdminGenerationThumb[] | "loading">>({});
+  async function loadGenerations(id: string) {
+    if (gensInfo[id]) return;
+    setGensInfo((p) => ({ ...p, [id]: "loading" }));
+    try {
+      const res = await fetch(`/api/admin/businesses/${id}/generations`);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed");
+      setGensInfo((p) => ({ ...p, [id]: (data.generations ?? []) as AdminGenerationThumb[] }));
+    } catch {
+      setGensInfo((p) => ({ ...p, [id]: [] }));
+    }
+  }
+
+  // ── Remove member ──────────────────────────────────────────────────────
+  const [removingMember, setRemovingMember] = useState<string | null>(null);
+  async function removeMember(biz: BusinessRow, userId: string, label: string) {
+    if (removingMember) return;
+    if (!window.confirm(`Remove ${label} from ${biz.name}? This deletes their login.`)) return;
+    setRemovingMember(userId);
+    try {
+      const res = await fetch("/api/admin/employees", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ businessId: biz.id, userId }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed");
+      setBusinesses((prev) =>
+        prev.map((b) =>
+          b.id === biz.id
+            ? { ...b, members: b.members.filter((m) => m.userId !== userId), employeeCount: Math.max(0, b.employeeCount - 1) }
+            : b,
+        ),
+      );
+      toast.success(`Removed ${label}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setRemovingMember(null);
+    }
+  }
+
+  // ── Delete business ────────────────────────────────────────────────────
+  const [deleteTarget, setDeleteTarget] = useState<BusinessRow | null>(null);
+  const [deleteConfirm, setDeleteConfirm] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  async function confirmDelete() {
+    if (!deleteTarget || deleteConfirm.trim() !== deleteTarget.name || deleting) return;
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/admin/businesses", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ businessId: deleteTarget.id }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ?? "Failed");
+      setBusinesses((prev) => prev.filter((b) => b.id !== deleteTarget.id));
+      toast.success(`Deleted "${deleteTarget.name}"`);
+      setDeleteTarget(null);
+      setDeleteConfirm("");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed");
+    } finally {
+      setDeleting(false);
+    }
   }
 
   // ── Add Employee ───────────────────────────────────────────────────────
@@ -436,6 +516,28 @@ export default function AdminClient({ businesses: initialBusinesses }: Props) {
                   </button>
                   {isExpanded && (
                     <div className="border-t border-border bg-muted/20 px-5 py-3">
+                      {/* Business info */}
+                      <div className="mb-4 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border border-border bg-card p-3 text-xs sm:grid-cols-4">
+                        <div>
+                          <p className="text-muted-foreground">Created</p>
+                          <p className="font-medium">{fmtDate(biz.created_at)}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Plan</p>
+                          <p className="font-medium capitalize">{biz.plan}</p>
+                        </div>
+                        <div>
+                          <p className="text-muted-foreground">Monthly cap</p>
+                          <p className="font-medium tabular-nums">{biz.cap}</p>
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-muted-foreground">Stripe customer</p>
+                          <p className="truncate font-mono text-[11px]" title={biz.stripeCustomerId ?? undefined}>
+                            {biz.stripeCustomerId ?? "—"}
+                          </p>
+                        </div>
+                      </div>
+
                       {/* Billing controls */}
                       <p className="mb-2 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                         Billing
@@ -508,6 +610,8 @@ export default function AdminClient({ businesses: initialBusinesses }: Props) {
                           {biz.members.map((m) => {
                             const primary = m.name?.trim() || m.email;
                             const showEmail = !!m.name?.trim();
+                            const ownerCount = biz.members.filter((x) => x.role === "owner").length;
+                            const canRemove = !(m.role === "owner" && ownerCount <= 1);
                             return (
                               <li key={m.userId} className="flex items-center gap-3 px-3 py-2.5">
                                 <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold uppercase">
@@ -526,11 +630,71 @@ export default function AdminClient({ businesses: initialBusinesses }: Props) {
                                   </p>
                                   <p className="text-[10px] text-muted-foreground">this month</p>
                                 </div>
+                                {canRemove && (
+                                  <button
+                                    type="button"
+                                    disabled={removingMember === m.userId}
+                                    onClick={() => removeMember(biz, m.userId, primary)}
+                                    aria-label={`Remove ${primary}`}
+                                    title="Remove member"
+                                    className="shrink-0 rounded-md p-1.5 text-muted-foreground transition hover:bg-destructive/10 hover:text-destructive disabled:opacity-50"
+                                  >
+                                    {removingMember === m.userId ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Trash2 className="size-3.5" aria-hidden />}
+                                  </button>
+                                )}
                               </li>
                             );
                           })}
                         </ul>
                       )}
+
+                      {/* Generations gallery */}
+                      <p className="mb-2 mt-4 flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+                        <Images className="size-3.5" aria-hidden /> Recent generations
+                      </p>
+                      {(() => {
+                        const gens = gensInfo[biz.id];
+                        if (!gens || gens === "loading") {
+                          return (
+                            <p className="flex items-center gap-2 py-2 text-xs text-muted-foreground">
+                              <Loader2 className="size-3.5 animate-spin" aria-hidden /> Loading…
+                            </p>
+                          );
+                        }
+                        if (gens.length === 0) {
+                          return <p className="py-2 text-sm text-muted-foreground">No generations yet.</p>;
+                        }
+                        return (
+                          <div className="grid grid-cols-3 gap-2 sm:grid-cols-4 md:grid-cols-6">
+                            {gens.map((g) => (
+                              <a
+                                key={g.id}
+                                href={g.outputUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="group block overflow-hidden rounded-lg border border-border bg-card"
+                                title={`${g.categoryLabel} · ${g.optionLabel} — ${g.memberEmail} · ${fmtDate(g.createdAt)}`}
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={g.outputUrl} alt={`${g.categoryLabel} ${g.optionLabel}`} className="aspect-square w-full object-cover transition group-hover:opacity-90" loading="lazy" />
+                                <p className="truncate px-1.5 py-1 text-[10px] font-medium">{g.optionLabel || g.categoryLabel}</p>
+                              </a>
+                            ))}
+                          </div>
+                        );
+                      })()}
+
+                      {/* Danger zone */}
+                      <div className="mt-4 flex justify-end border-t border-border pt-3">
+                        <button
+                          type="button"
+                          onClick={() => { setDeleteTarget(biz); setDeleteConfirm(""); }}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-destructive/40 bg-background px-3 py-1.5 text-xs font-semibold text-destructive transition hover:bg-destructive/10"
+                        >
+                          <Trash2 className="size-3.5" aria-hidden />
+                          Delete business
+                        </button>
+                      </div>
                     </div>
                   )}
                 </li>
@@ -539,6 +703,67 @@ export default function AdminClient({ businesses: initialBusinesses }: Props) {
           </ul>
         )}
       </section>
+
+      {/* ── Delete-business confirm modal ───────────────────────────── */}
+      {deleteTarget && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          onClick={() => !deleting && setDeleteTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <h3 className="text-base font-semibold text-destructive">Delete business</h3>
+              <button
+                type="button"
+                onClick={() => !deleting && setDeleteTarget(null)}
+                aria-label="Close"
+                className="rounded-md p-1 text-muted-foreground hover:bg-muted"
+              >
+                <X className="size-4" aria-hidden />
+              </button>
+            </div>
+            <p className="mt-2 text-sm text-muted-foreground">
+              This permanently deletes <span className="font-semibold text-foreground">{deleteTarget.name}</span>,
+              all its projects, generations, custom options, usage, and member logins. Any live Stripe subscription
+              is canceled. This cannot be undone.
+            </p>
+            <label className="mt-4 block text-xs font-medium">
+              Type <span className="font-mono text-foreground">{deleteTarget.name}</span> to confirm
+            </label>
+            <input
+              type="text"
+              value={deleteConfirm}
+              onChange={(e) => setDeleteConfirm(e.target.value)}
+              autoFocus
+              className={cn(inputCls, "mt-1")}
+              placeholder={deleteTarget.name}
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => !deleting && setDeleteTarget(null)}
+                className="rounded-lg border border-border bg-background px-4 py-2 text-sm font-medium hover:bg-muted"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={deleting || deleteConfirm.trim() !== deleteTarget.name}
+                onClick={confirmDelete}
+                className="inline-flex items-center gap-2 rounded-lg bg-destructive px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deleting && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                Delete permanently
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
