@@ -1,0 +1,24 @@
+# SMS templates. Keep messages under 160 chars including the footer
+# so they fit in a single SMS segment (cheaper, higher deliverability).
+#
+# Available variables: {business_name}, {city}, {trade}, {first_name}
+#
+# The CASL footer is appended automatically by compliance.py — do NOT
+# include "Reply STOP" in the template body.
+
+default: |
+  Hi {business_name}, I'm with VisualBuild. We help contractors close more jobs by showing customers an AI before/after of their home. Worth a 2-min look?
+
+by_trade:
+  roofer: |
+    Hi {business_name}, VisualBuild lets you show homeowners exactly what their new roof will look like before they sign. Free demo — interested?
+  siding: |
+    Hi {business_name}, VisualBuild generates AI before/after photos of homes with new siding. Helps close estimates faster. Free demo — interested?
+  paver: |
+    Hi {business_name}, VisualBuild generates AI before/after photos of driveways and walkways. Great for closing homeowners on the spot. Quick demo?
+  fencing: |
+    Hi {business_name}, VisualBuild shows homeowners an AI render of their property with the new fence installed. Helps close estimates. Quick look?
+  deck: |
+    Hi {business_name}, VisualBuild lets you show clients an AI render of their backyard with the new deck before they commit. Free demo — interested?
+  landscaping: |
+    Hi {business_name}, VisualBuild generates AI before/after photos of landscaping projects. Helps clients say yes faster. Worth a quick look?
